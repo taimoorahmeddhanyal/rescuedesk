@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RescueDesk — AI Dispatch Console</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-left">
+      <div class="brand-badge">R</div>
+      <span>RescueDesk</span>
+      <span class="muted">AI Operations v3.1</span>
+    </div>
+    <div class="top-right">
+      <span id="pendingPill" class="notif-pill clear">0 Pending</span>
+      <button id="muteBtn" class="btn btn-ghost btn-sm" title="Toggle spoken alerts">Voice: ON</button>
+      <span id="userLabel" class="muted">Operator</span>
+      <a href="/docs" target="_blank" class="muted" style="text-decoration:none;font-weight:600;">API Docs</a>
+      <button id="logoutBtn" class="btn btn-ghost btn-sm">Sign Out</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left: Voice & Multi-Modal Intake -->
+    <section class="card">
+      <div class="card-head">
+        <span>Submit Incoming Report</span>
+        <span class="muted">Voice / Text / Photo</span>
+      </div>
+      <div class="card-body">
+        <div class="voice-box">
+          <div class="voice-actions">
+            <button type="button" class="btn btn-teal btn-sm" id="voiceBtn">Start Voice Call</button>
+            <button type="button" class="btn btn-outline btn-sm" id="parseTranscriptBtn">Parse Note</button>
+          </div>
+          <div id="voiceStatus" class="voice-status">Voice Agent ready — speak or paste transcript below.</div>
+        </div>
+
+        <div id="dupAlert" class="alert-banner"></div>
+
+        <form id="incidentForm">
+          <label for="source">Report Source</label>
+          <select id="source" name="source">
+            <option>Phone Call</option>
+            <option>Voice Call</option>
+            <option>Image Upload</option>
+            <option>Mobile App</option>
+            <option>Sensor Alert</option>
+          </select>
+
+          <label for="zone">Location Zone</label>
+          <select id="zone" name="zone">
+            <option>Nullah Leh Basin</option>
+            <option>Faizabad Interchange</option>
+            <option>Zero Point Underpass</option>
+            <option>I-9 Industrial Sector</option>
+            <option>H-9 Warehouse Zone</option>
+            <option>Blue Area High-Rise</option>
+            <option>Saddar Transit Hub</option>
+            <option>Margalla Forest Edge</option>
+          </select>
+
+          <div class="row2">
+            <div><label for="water">Water Level (m)</label><input id="water" name="water_level_m" type="number" step="0.1" value="0.2" /></div>
+            <div><label for="rain">Rainfall (mm/h)</label><input id="rain" name="rainfall_mm_h" type="number" step="1" value="0" /></div>
+          </div>
+          <div class="row2">
+            <div><label for="temp">Temp (°C)</label><input id="temp" name="temp_c" type="number" step="1" value="94" /></div>
+            <div><label for="smoke">Smoke AQI</label><input id="smoke" name="smoke_aqi" type="number" step="5" value="380" /></div>
+          </div>
+          <div class="row2">
+            <div><label for="structRisk">Struct. Risk (0–1)</label><input id="structRisk" name="structural_risk" type="number" step="0.05" min="0" max="1" value="0.6" /></div>
+            <div><label for="trapped">People Trapped</label><input id="trapped" name="trapped_count" type="number" step="1" min="0" value="5" /></div>
+          </div>
+
+          <label for="note">Call Transcript / Field Note</label>
+          <textarea id="note" name="note" rows="3" placeholder="e.g., Heavy fire at I-9 Industrial Sector, 4 workers trapped..."></textarea>
+
+          <label for="photo">Attach Photo Evidence (Optional)</label>
+          <input id="photo" name="photo" type="file" accept="image/*" />
+
+          <button type="submit" class="btn btn-primary btn-full" id="submitBtn">Run AI Agents & Notify Operator</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Right: KPIs, Approval Queue, Unit Readiness & Audit Log -->
+    <div>
+      <section class="kpi-grid">
+        <div class="kpi"><div class="kpi-lbl">Pending Approval</div><div class="kpi-val" id="kPending">0</div></div>
+        <div class="kpi"><div class="kpi-lbl">Dispatched</div><div class="kpi-val" id="kDispatched">0</div></div>
+        <div class="kpi"><div class="kpi-lbl">Rejected / Fake</div><div class="kpi-val" id="kRejected">0</div></div>
+        <div class="kpi"><div class="kpi-lbl">Units Available</div><div class="kpi-val" id="kUnits">—</div></div>
+      </section>
+
+      <section class="card" style="margin-bottom:18px;">
+        <div class="card-head">
+          <span>AI Approval Notifications (Human-in-the-Loop)</span>
+          <span class="muted">Single Approval Prompt</span>
+        </div>
+        <div class="card-body" id="approvalQueue">
+          <p class="muted">All clear. Submit a voice, text, or photo report on the left to trigger the AI agent pipeline.</p>
+        </div>
+      </section>
+
+      <section class="card" style="margin-bottom:18px;">
+        <div class="card-head">
+          <span>Rescue Unit Readiness</span>
+          <span class="muted">Live SQLite Status</span>
+        </div>
+        <div class="card-body">
+          <div class="unit-grid" id="unitGrid"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div class="filter-bar">
+            <span>Audit Log</span>
+            <button class="chip active" data-filter="ALL">All</button>
+            <button class="chip" data-filter="PENDING_APPROVAL">Pending</button>
+            <button class="chip" data-filter="DISPATCHED">Dispatched</button>
+            <button class="chip" data-filter="REJECTED">Rejected</button>
+          </div>
+          <a href="/api/v1/incidents/export.csv" class="btn btn-outline btn-sm">Export CSV</a>
+        </div>
+        <table>
+          <thead><tr><th>Code</th><th>Zone</th><th>Hazard</th><th>Authenticity</th><th>Severity</th><th>Unit</th><th>Status</th></tr></thead>
+          <tbody id="historyBody"><tr><td colspan="7" class="muted">No records yet.</td></tr></tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/js/voice.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

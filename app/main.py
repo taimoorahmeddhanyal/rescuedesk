@@ -1,0 +1,369 @@
+import csv
+import hashlib
+import hmac
+import io
+import json
+import os
+import secrets
+import sqlite3
+import uuid
+from datetime import datetime, timedelta
+from typing import Dict, Optional
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from app.agents.pipeline import ZONE_DIRECTORY, run_agent_pipeline
+from app.agents.voice_agent import extract_call_fields
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.environ.get("RESCUEDESK_DB_PATH", os.path.join(BASE_DIR, "data", "rescuedesk.db"))
+UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
+STATIC_DIR = os.path.join(BASE_DIR, "static")
+TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
+
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+ALL_UNITS = sorted(list({u for _, u in ZONE_DIRECTORY.values()}))
+
+
+def hash_password(password: str, salt: Optional[str] = None) -> str:
+    salt = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000).hex()
+    return f"{salt}${digest}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        salt, digest = stored.split("$", 1)
+    except ValueError:
+        return False
+    candidate = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000).hex()
+    return hmac.compare_digest(candidate, digest)
+
+
+def get_conn() -> sqlite3.Connection:
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    return sqlite3.connect(DB_PATH)
+
+
+def init_db() -> None:
+    with get_conn() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT UNIQUE NOT NULL,
+                full_name TEXT NOT NULL,
+                role TEXT NOT NULL,
+                password_hash TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS sessions (
+                token TEXT PRIMARY KEY,
+                username TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS units (
+                unit_name TEXT PRIMARY KEY,
+                status TEXT NOT NULL DEFAULT 'AVAILABLE',
+                assigned_code TEXT,
+                updated_at TEXT
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS incidents (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                code TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                source TEXT NOT NULL,
+                zone TEXT NOT NULL,
+                hazard_type TEXT NOT NULL,
+                note TEXT,
+                image_filename TEXT,
+                visual_cue TEXT,
+                is_authentic INTEGER NOT NULL,
+                authenticity_pct REAL NOT NULL,
+                severity TEXT NOT NULL,
+                confidence_pct REAL NOT NULL,
+                recommended_unit TEXT NOT NULL,
+                eta_minutes INTEGER NOT NULL,
+                approval_prompt TEXT NOT NULL,
+                agent_trace_json TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'PENDING_APPROVAL',
+                decided_by TEXT,
+                decided_at TEXT
+            )
+        """)
+        if conn.execute("SELECT COUNT(*) FROM users WHERE username = 'admin'").fetchone()[0] == 0:
+            conn.execute(
+                "INSERT INTO users (username, full_name, role, password_hash) VALUES (?, ?, ?, ?)",
+                ("admin", "Duty Officer (HQ)", "Dispatcher", hash_password("rescue123")),
+            )
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        for u in ALL_UNITS:
+            conn.execute(
+                "INSERT OR IGNORE INTO units (unit_name, status, assigned_code, updated_at) VALUES (?, 'AVAILABLE', NULL, ?)",
+                (u, now),
+            )
+
+
+init_db()
+
+app = FastAPI(title="RescueDesk AI — Multi-Agent Emergency Response", version="4.0.0")
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class DecisionRequest(BaseModel):
+    decision: str
+
+
+class VoiceParseRequest(BaseModel):
+    transcript: str
+
+
+def get_current_user(request: Request) -> Optional[Dict[str, str]]:
+    token = request.cookies.get("rd_session")
+    if not token:
+        return None
+    with get_conn() as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            """
+            SELECT u.username, u.full_name, u.role
+            FROM sessions s JOIN users u ON s.username = u.username
+            WHERE s.token = ?
+            """,
+            (token,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+@app.get("/")
+def root(request: Request):
+    if not get_current_user(request):
+        return RedirectResponse(url="/login", status_code=302)
+    return FileResponse(os.path.join(TEMPLATES_DIR, "dashboard.html"))
+
+
+@app.get("/login")
+def login_page():
+    return FileResponse(os.path.join(TEMPLATES_DIR, "login.html"))
+
+
+@app.post("/api/v1/auth/login")
+def login(payload: LoginRequest):
+    with get_conn() as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute("SELECT * FROM users WHERE username = ?", (payload.username.strip(),)).fetchone()
+        if not row or not verify_password(payload.password, row["password_hash"]):
+            raise HTTPException(status_code=401, detail="Invalid username or password")
+        token = secrets.token_hex(24)
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        conn.execute("INSERT INTO sessions (token, username, created_at) VALUES (?, ?, ?)", (token, row["username"], now))
+    user = {"username": row["username"], "full_name": row["full_name"], "role": row["role"]}
+    res = JSONResponse({"ok": True, "user": user})
+    res.set_cookie("rd_session", token, httponly=True, samesite="lax")
+    return res
+
+
+@app.post("/api/v1/auth/logout")
+def logout(request: Request):
+    token = request.cookies.get("rd_session")
+    if token:
+        with get_conn() as conn:
+            conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+    res = JSONResponse({"ok": True})
+    res.delete_cookie("rd_session")
+    return res
+
+
+@app.get("/api/v1/auth/me")
+def auth_me(request: Request):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return {"user": user}
+
+
+@app.get("/api/v1/meta")
+def get_meta():
+    with open(os.path.join(BASE_DIR, "models", "metadata.json"), "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+@app.post("/api/v1/voice/parse")
+def parse_voice(req: VoiceParseRequest):
+    return extract_call_fields(req.transcript)
+
+
+@app.get("/api/v1/units")
+def list_units():
+    with get_conn() as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute("SELECT * FROM units ORDER BY unit_name ASC").fetchall()
+    return {"items": [dict(r) for r in rows]}
+
+
+@app.post("/api/v1/units/{unit_name}/release")
+def release_unit(unit_name: str):
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with get_conn() as conn:
+        cur = conn.execute(
+            "UPDATE units SET status = 'AVAILABLE', assigned_code = NULL, updated_at = ? WHERE unit_name = ?",
+            (now, unit_name),
+        )
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Unit not found")
+    return {"ok": True, "unit_name": unit_name, "status": "AVAILABLE"}
+
+
+@app.post("/api/v1/incidents")
+async def submit_incident(
+    zone: str = Form("Nullah Leh Basin"),
+    source: str = Form("Phone Call"),
+    water_level_m: float = Form(0.2),
+    rainfall_mm_h: float = Form(0.0),
+    temp_c: float = Form(72.0),
+    smoke_aqi: float = Form(290.0),
+    structural_risk: float = Form(0.55),
+    trapped_count: int = Form(2),
+    note: str = Form(""),
+    photo: Optional[UploadFile] = File(None),
+):
+    saved_filename = None
+    saved_path = None
+    if photo and photo.filename:
+        ext = os.path.splitext(photo.filename)[1].lower() or ".jpg"
+        saved_filename = f"{uuid.uuid4().hex}{ext}"
+        saved_path = os.path.join(UPLOAD_DIR, saved_filename)
+        content = await photo.read()
+        with open(saved_path, "wb") as f:
+            f.write(content)
+
+    result = run_agent_pipeline(
+        {
+            "zone": zone, "source": source, "water_level_m": water_level_m,
+            "rainfall_mm_h": rainfall_mm_h, "temp_c": temp_c, "smoke_aqi": smoke_aqi,
+            "structural_risk": structural_risk, "trapped_count": trapped_count, "note": note,
+        },
+        image_path=saved_path,
+    )
+
+    ten_min_ago = (datetime.now() - timedelta(minutes=10)).strftime("%Y-%m-%d %H:%M:%S")
+    with get_conn() as conn:
+        dup = conn.execute(
+            """
+            SELECT code FROM incidents
+            WHERE zone = ? AND hazard_type = ? AND status = 'PENDING_APPROVAL' AND created_at >= ?
+            ORDER BY id DESC LIMIT 1
+            """,
+            (result["zone"], result["hazard_type"], ten_min_ago),
+        ).fetchone()
+        if dup:
+            return {
+                "ok": False, "duplicate": True, "existing_code": dup[0],
+                "message": f"Duplicate guard: {dup[0]} is already pending for {result['zone']} ({result['hazard_type']}).",
+            }
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        cur = conn.execute(
+            """
+            INSERT INTO incidents (
+                code, created_at, source, zone, hazard_type, note, image_filename, visual_cue,
+                is_authentic, authenticity_pct, severity, confidence_pct, recommended_unit,
+                eta_minutes, approval_prompt, agent_trace_json, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_APPROVAL')
+            """,
+            (
+                "TEMP", now, result["source"], result["zone"], result["hazard_type"], note,
+                saved_filename, result["visual_cue"], 1 if result["is_authentic"] else 0,
+                result["authenticity_pct"], result["severity"], result["confidence_pct"],
+                result["recommended_unit"], result["eta_minutes"], result["approval_prompt"],
+                json.dumps(result["agent_trace"]),
+            ),
+        )
+        row_id = cur.lastrowid
+        code = f"RD-{row_id:04d}"
+        conn.execute("UPDATE incidents SET code = ? WHERE id = ?", (code, row_id))
+
+    return {"ok": True, "duplicate": False, "id": row_id, "code": code, **result}
+
+
+@app.get("/api/v1/incidents")
+def list_incidents(status: Optional[str] = None, limit: int = 50):
+    with get_conn() as conn:
+        conn.row_factory = sqlite3.Row
+        if status and status != "ALL":
+            rows = conn.execute("SELECT * FROM incidents WHERE status = ? ORDER BY id DESC LIMIT ?", (status, limit)).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM incidents ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        all_statuses = [r[0] for r in conn.execute("SELECT status FROM incidents").fetchall()]
+
+    items = []
+    for r in rows:
+        d = dict(r)
+        d["agent_trace"] = json.loads(d.pop("agent_trace_json"))
+        d["image_url"] = f"/uploads/{d['image_filename']}" if d.get("image_filename") else None
+        items.append(d)
+
+    return {
+        "count": len(items),
+        "pending_count": all_statuses.count("PENDING_APPROVAL"),
+        "dispatched_count": all_statuses.count("DISPATCHED"),
+        "rejected_count": all_statuses.count("REJECTED"),
+        "items": items,
+    }
+
+
+@app.post("/api/v1/incidents/{incident_id}/decide")
+def decide_incident(incident_id: int, req: DecisionRequest, request: Request):
+    user = get_current_user(request)
+    actor = user["username"] if user else "operator"
+    if req.decision not in ("DISPATCH", "REJECT"):
+        raise HTTPException(status_code=400, detail="Decision must be DISPATCH or REJECT")
+    new_status = "DISPATCHED" if req.decision == "DISPATCH" else "REJECTED"
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with get_conn() as conn:
+        row = conn.execute("SELECT code, recommended_unit FROM incidents WHERE id = ?", (incident_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Incident not found")
+        code, unit_name = row
+        conn.execute(
+            "UPDATE incidents SET status = ?, decided_by = ?, decided_at = ? WHERE id = ?",
+            (new_status, actor, now, incident_id),
+        )
+        if new_status == "DISPATCHED":
+            conn.execute(
+                "UPDATE units SET status = 'DEPLOYED', assigned_code = ?, updated_at = ? WHERE unit_name = ?",
+                (code, now, unit_name),
+            )
+    return {"ok": True, "id": incident_id, "status": new_status, "decided_by": actor, "decided_at": now}
+
+
+@app.get("/api/v1/incidents/export.csv")
+def export_csv():
+    with get_conn() as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            "SELECT code, created_at, source, zone, hazard_type, authenticity_pct, severity, confidence_pct, recommended_unit, eta_minutes, status, decided_by, decided_at FROM incidents ORDER BY id DESC"
+        ).fetchall()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["code", "created_at", "source", "zone", "hazard_type", "authenticity_pct", "severity", "confidence_pct", "recommended_unit", "eta_minutes", "status", "decided_by", "decided_at"])
+    for r in rows:
+        writer.writerow([r[k] for k in r.keys()])
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=rescuedesk_audit_log.csv"},
+    )

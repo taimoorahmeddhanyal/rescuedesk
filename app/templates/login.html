@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — RescueDesk</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div class="login-shell">
+    <section class="login-hero">
+      <div class="hero-brand">
+        <div class="brand-badge">R</div>
+        <span>RescueDesk AI</span>
+      </div>
+      <div class="hero-copy">
+        <h1>Automated emergency verification with human-in-the-loop dispatch.</h1>
+        <p>Incoming calls, field notes, and uploaded photos are analyzed by coordinated AI agents. Operators receive one clear notification asking whether to dispatch or reject.</p>
+      </div>
+      <div style="font-size:12px; color:#94a3b8;">FastAPI • scikit-learn • Multi-Agent Pipeline • SQLite</div>
+    </section>
+
+    <section class="login-panel">
+      <div class="login-card">
+        <h2>Operator Sign In</h2>
+        <p class="sub">Access the live RescueDesk approval and dispatch console.</p>
+        <form id="loginForm">
+          <label for="username">Username</label>
+          <input id="username" type="text" value="admin" required />
+          <label for="password">Password</label>
+          <input id="password" type="password" value="rescue123" required />
+          <button type="submit" class="btn btn-primary btn-full">Sign In to Console</button>
+          <div id="errBox" class="error-msg"></div>
+        </form>
+        <div class="demo-box">
+          <strong>Default Demo Credentials:</strong><br/>
+          Username: <code>admin</code> &nbsp;|&nbsp; Password: <code>rescue123</code>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script src="/static/js/login.js"></script>
+</body>
+</html>

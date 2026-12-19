@@ -1,0 +1,100 @@
+{
+  "project": "RescueDesk",
+  "version": "4.0.0",
+  "dataset_rows": 1800,
+  "best_severity_model": "random_forest",
+  "leaderboard": [
+    {
+      "id": "random_forest",
+      "name": "Random Forest",
+      "accuracy_pct": 82.78,
+      "macro_f1_pct": 82.7,
+      "cv_macro_f1_pct": 82.76,
+      "test_samples": 360
+    },
+    {
+      "id": "gradient_boosting",
+      "name": "Gradient Boosting",
+      "accuracy_pct": 81.11,
+      "macro_f1_pct": 80.84,
+      "cv_macro_f1_pct": 81.51,
+      "test_samples": 360
+    },
+    {
+      "id": "logistic_regression",
+      "name": "Logistic Regression",
+      "accuracy_pct": 80.0,
+      "macro_f1_pct": 80.04,
+      "cv_macro_f1_pct": 82.09,
+      "test_samples": 360
+    }
+  ],
+  "severity_model": {
+    "accuracy_pct": 82.78,
+    "macro_f1_pct": 82.7,
+    "confusion_matrix": [
+      [
+        128,
+        15,
+        0
+      ],
+      [
+        22,
+        88,
+        5
+      ],
+      [
+        0,
+        20,
+        82
+      ]
+    ],
+    "classification_report": {
+      "P1 - Critical": {
+        "precision": 0.8533333333333334,
+        "recall": 0.8951048951048951,
+        "f1-score": 0.8737201365187713,
+        "support": 143.0
+      },
+      "P2 - High": {
+        "precision": 0.7154471544715447,
+        "recall": 0.7652173913043478,
+        "f1-score": 0.7394957983193278,
+        "support": 115.0
+      },
+      "P3 - Moderate": {
+        "precision": 0.9425287356321839,
+        "recall": 0.803921568627451,
+        "f1-score": 0.8677248677248677,
+        "support": 102.0
+      },
+      "accuracy": 0.8277777777777777,
+      "macro avg": {
+        "precision": 0.8371030744790207,
+        "recall": 0.8214146183455645,
+        "f1-score": 0.8269802675209889,
+        "support": 360.0
+      },
+      "weighted avg": {
+        "precision": 0.8345583901816029,
+        "recall": 0.8277777777777777,
+        "f1-score": 0.8291442578801208,
+        "support": 360.0
+      }
+    }
+  },
+  "authenticity_model": {
+    "accuracy_pct": 98.06,
+    "macro_f1_pct": 96.65,
+    "confusion_matrix": [
+      [
+        60,
+        5
+      ],
+      [
+        2,
+        293
+      ]
+    ]
+  }
+}

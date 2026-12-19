@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+app/data/rescuedesk.db
+app/uploads/*
+.pytest_cache/
