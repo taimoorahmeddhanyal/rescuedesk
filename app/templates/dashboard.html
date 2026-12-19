@@ -20,8 +20,6 @@
       --red: #dc2626;
       --orange: #ea580c;
       --amber: #b45309;
-      --purple: #7c3aed;
-      --pink: #db2777;
     }
 
     * { box-sizing: border-box; }
@@ -292,7 +290,7 @@
   <header>
     <div>
       <h1>RescueDesk v4 — Agentic Emergency Command</h1>
-      <div class="subtitle">AI Triage Agent • Pakistan Map • Proximity Dispatch • Daily/Weekly/Monthly Reports</div>
+      <div class="subtitle">Voice &amp; AI Triage Agent • Pakistan Map • Proximity Dispatch • Daily/Weekly/Monthly Reports</div>
     </div>
     <div class="header-actions">
       <button class="btn" onclick="exportCSV()">Export CSV</button>
@@ -308,7 +306,6 @@
   </nav>
 
   <div class="container">
-    <!-- Period & Status Controls -->
     <div class="toolbar">
       <div class="report-tabs" id="report-tabs">
         <button data-period="all" class="active">All Time</button>
@@ -328,7 +325,6 @@
       </div>
     </div>
 
-    <!-- KPI Summary -->
     <div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-label">Total Emergencies</div><div class="kpi-val" id="kpi-total">0</div></div>
       <div class="kpi-card"><div class="kpi-label">Active Emergencies</div><div class="kpi-val" id="kpi-active" style="color:var(--orange)">0</div></div>
@@ -362,18 +358,46 @@
             <h3>AI Triage Agent &amp; HITL Queue</h3>
           </div>
           <div class="agent-box" id="agent-pipeline-box">
-            <div class="agent-step"><b>1. Intake &amp; Deduplication:</b> Monitors incoming reports across Pakistan.</div>
-            <div class="agent-step"><b>2. Authenticity &amp; Severity ML:</b> Scores credibility and risk level before dispatch.</div>
+            <div class="agent-step"><b>1. Voice / Call Intake:</b> Captures Urdu &amp; English emergency speech.</div>
+            <div class="agent-step"><b>2. Authenticity &amp; Severity ML:</b> Scores credibility and risk level.</div>
             <div class="agent-step"><b>3. Proximity Activation:</b> Selects nearest Fire, Police, and Hospital units.</div>
-            <div class="agent-step"><b>4. Human-in-the-Loop Gate:</b> Final dispatch stays under operator approval.</div>
+            <div class="agent-step"><b>4. Human-in-the-Loop Gate:</b> Operator approves before final dispatch.</div>
           </div>
           <div id="pending-queue" style="margin-top:12px;"></div>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 2: REPORT EMERGENCY -->
+    <!-- SECTION 2: REPORT EMERGENCY + VOICE AGENT -->
     <section id="sec-report" class="section">
+      <div class="panel" style="margin-bottom:14px; border-left:4px solid var(--teal);">
+        <div class="panel-header">
+          <h3>Live Voice Emergency Agent (Call / Mic Intake)</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <select id="voice-lang" style="width:auto;">
+              <option value="ur-PK">Urdu (ur-PK)</option>
+              <option value="en-US">English (en-US)</option>
+            </select>
+            <button type="button" class="btn btn-primary" id="btn-voice-start" onclick="startVoiceAgent()">Start Call / Mic</button>
+            <button type="button" class="btn btn-danger" id="btn-voice-stop" onclick="stopVoiceAgent()" disabled>End Call</button>
+          </div>
+        </div>
+
+        <div class="agent-box" id="voice-status">
+          <b>Voice Agent Status:</b> Idle — Ready to receive emergency voice call.
+        </div>
+
+        <div style="margin-top:10px;">
+          <label for="voice-transcript">Live Call Transcript</label>
+          <textarea id="voice-transcript" placeholder="Caller speech will appear here in real time, or paste call text..."></textarea>
+        </div>
+
+        <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-blue" onclick="parseVoiceToForm()">Extract &amp; Fill Form</button>
+          <button type="button" class="btn btn-primary" onclick="submitVoiceEmergency()">Auto-Triage &amp; Submit Call</button>
+        </div>
+      </div>
+
       <div class="panel">
         <div class="panel-header">
           <h2>Report New Emergency (Runs Agentic Pipeline)</h2>
@@ -422,7 +446,7 @@
             <label for="rep-desc">Incident Description</label>
             <textarea id="rep-desc" placeholder="Describe injuries, trapped people, fire spread, water level..." required></textarea>
           </div>
-          <div style="margin-top:12px; display:flex; gap:10px;">
+          <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
             <button type="submit" class="btn btn-primary">Submit &amp; Run Agent Triage</button>
             <button type="button" class="btn" onclick="previewNearbyFromForm()">Preview Nearby Stations</button>
           </div>
@@ -531,6 +555,8 @@
 
     let currentPeriod = "all";
     let lastIncidents = [];
+    let voiceRecognition = null;
+    let voiceCallActive = false;
 
     const pkMap = L.map("pk-map", { minZoom: 4, maxZoom: 14 }).setView([30.3753, 69.3451], 6);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -544,6 +570,115 @@
       el.style.display = "block";
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 3200);
+    }
+
+    function setVoiceStatus(text) {
+      const el = document.getElementById("voice-status");
+      if (el) el.innerHTML = `<b>Voice Agent Status:</b> ${text}`;
+    }
+
+    function startVoiceAgent() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        setVoiceStatus("Browser SpeechRecognition not supported. Paste/type caller transcript below and click Extract & Fill Form.");
+        return;
+      }
+
+      voiceRecognition = new SpeechRec();
+      voiceRecognition.lang = document.getElementById("voice-lang").value || "ur-PK";
+      voiceRecognition.continuous = true;
+      voiceRecognition.interimResults = true;
+
+      voiceRecognition.onstart = () => {
+        voiceCallActive = true;
+        document.getElementById("btn-voice-start").disabled = true;
+        document.getElementById("btn-voice-stop").disabled = false;
+        setVoiceStatus("LIVE — Listening to emergency caller...");
+      };
+
+      voiceRecognition.onresult = (event) => {
+        let transcript = "";
+        for (let i = 0; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript + " ";
+        }
+        document.getElementById("voice-transcript").value = transcript.trim();
+      };
+
+      voiceRecognition.onerror = (e) => {
+        setVoiceStatus(`Mic error (${e.error}). You can still use Extract & Fill Form from text.`);
+      };
+
+      voiceRecognition.onend = () => {
+        if (voiceCallActive) {
+          setVoiceStatus("Call paused/ended. Review transcript and click Auto-Triage & Submit Call.");
+        }
+        document.getElementById("btn-voice-start").disabled = false;
+        document.getElementById("btn-voice-stop").disabled = true;
+      };
+
+      voiceRecognition.start();
+    }
+
+    function stopVoiceAgent() {
+      voiceCallActive = false;
+      if (voiceRecognition) {
+        try { voiceRecognition.stop(); } catch (_) {}
+      }
+      document.getElementById("btn-voice-start").disabled = false;
+      document.getElementById("btn-voice-stop").disabled = true;
+      setVoiceStatus("Call ended. Ready to extract details or submit.");
+      parseVoiceToForm();
+    }
+
+    function parseVoiceToForm() {
+      const text = (document.getElementById("voice-transcript")?.value || "").trim();
+      if (!text) {
+        showToast("No voice transcript to parse");
+        return;
+      }
+      const lower = text.toLowerCase();
+
+      let hazard = "security";
+      if (lower.includes("fire") || lower.includes("aag") || text.includes("آگ")) hazard = "fire";
+      else if (lower.includes("flood") || lower.includes("silab") || text.includes("سیلاب")) hazard = "flood";
+      else if (lower.includes("accident") || lower.includes("crash") || text.includes("حادثہ")) hazard = "accident";
+      else if (lower.includes("earthquake") || text.includes("زلزلہ")) hazard = "earthquake";
+      else if (lower.includes("medical") || lower.includes("ambulance") || lower.includes("injured") || text.includes("طبی")) hazard = "medical";
+      document.getElementById("rep-hazard").value = hazard;
+
+      const cityMap = {
+        islamabad: "Islamabad", "اسلام آباد": "Islamabad",
+        rawalpindi: "Rawalpindi", "راولپنڈی": "Rawalpindi",
+        lahore: "Lahore", "لاہور": "Lahore",
+        karachi: "Karachi", "کراچی": "Karachi",
+        peshawar: "Peshawar", "پشاور": "Peshawar",
+        multan: "Multan", "ملتان": "Multan",
+        quetta: "Quetta", "کوئٹہ": "Quetta",
+        faisalabad: "Faisalabad", "فیصل آباد": "Faisalabad",
+        sukkur: "Sukkur", "سکھر": "Sukkur"
+      };
+
+      const cityEl = document.getElementById("rep-city");
+      for (const [key, val] of Object.entries(cityMap)) {
+        if (lower.includes(key) || text.includes(key)) {
+          cityEl.value = val;
+          syncCityCoords();
+          break;
+        }
+      }
+
+      document.getElementById("rep-desc").value = `[Voice Call] ${text}`;
+      const locEl = document.getElementById("rep-location");
+      if (!locEl.value) locEl.value = `${cityEl.value} (Voice Reported)`;
+
+      previewNearbyFromForm();
+      showToast(`Voice extracted: ${hazard.toUpperCase()}`);
+    }
+
+    async function submitVoiceEmergency() {
+      parseVoiceToForm();
+      const form = document.getElementById("report-form");
+      if (form) form.dispatchEvent(new Event("submit", { cancelable: true }));
     }
 
     function syncCityCoords() {
@@ -585,7 +720,6 @@
       const items = await fetchIncidentsFallback(currentPeriod, statusVal);
       lastIncidents = items;
 
-      // Summary API with client fallback
       let summaryLoaded = false;
       try {
         const sRes = await fetch(`/api/v1/dashboard/summary?period=${encodeURIComponent(currentPeriod)}`);
@@ -649,7 +783,7 @@
       document.getElementById("incident-count").innerText = `${items.length} record${items.length === 1 ? "" : "s"}`;
 
       if (!items.length) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--muted);">No emergencies in database for this filter. Use "Report Emergency" to submit one.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--muted);">No emergencies in database for this filter. Use "Report Emergency" or Voice Agent to submit one.</td></tr>`;
         document.getElementById("map-note").innerText = "0 plotted incident markers (database is empty for this filter).";
         return;
       }
