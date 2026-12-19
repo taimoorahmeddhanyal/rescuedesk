@@ -17,6 +17,12 @@ from pydantic import BaseModel
 
 from app.agents.pipeline import ZONE_DIRECTORY, run_agent_pipeline
 from app.agents.voice_agent import extract_call_fields
+from app.geo_dispatch import (
+    INCIDENT_MARKERS,
+    PAKISTAN_CITIES,
+    FACILITIES,
+    activate_nearby_facilities,
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("RESCUEDESK_DB_PATH", os.path.join(BASE_DIR, "data", "rescuedesk.db"))
@@ -313,6 +319,9 @@ def list_incidents(status: Optional[str] = None, limit: int = 50):
         d = dict(r)
         d["agent_trace"] = json.loads(d.pop("agent_trace_json"))
         d["image_url"] = f"/uploads/{d['image_filename']}" if d.get("image_filename") else None
+        d.setdefault("location", d.get("zone", "Pakistan"))
+        d.setdefault("hazard", d.get("hazard_type", "security"))
+        d.setdefault("unit", d.get("recommended_unit", "Pending"))
         items.append(d)
 
     return {
@@ -328,9 +337,15 @@ def list_incidents(status: Optional[str] = None, limit: int = 50):
 def decide_incident(incident_id: int, req: DecisionRequest, request: Request):
     user = get_current_user(request)
     actor = user["username"] if user else "operator"
-    if req.decision not in ("DISPATCH", "REJECT"):
+    decision = req.decision.strip().upper()
+    if decision in ("APPROVE", "DISPATCH"):
+        decision = "DISPATCH"
+    elif decision == "REJECT":
+        decision = "REJECT"
+    else:
         raise HTTPException(status_code=400, detail="Decision must be DISPATCH or REJECT")
-    new_status = "DISPATCHED" if req.decision == "DISPATCH" else "REJECTED"
+
+    new_status = "DISPATCHED" if decision == "DISPATCH" else "REJECTED"
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with get_conn() as conn:
         row = conn.execute("SELECT code, recommended_unit FROM incidents WHERE id = ?", (incident_id,)).fetchone()
@@ -367,12 +382,7 @@ def export_csv():
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=rescuedesk_audit_log.csv"},
     )
-from app.geo_dispatch import (
-    INCIDENT_MARKERS,
-    PAKISTAN_CITIES,
-    FACILITIES,
-    activate_nearby_facilities,
-)
+
 
 @app.get("/api/v1/geo/config")
 def get_geo_config():
@@ -381,6 +391,7 @@ def get_geo_config():
         "cities": PAKISTAN_CITIES,
         "facilities": FACILITIES,
     }
+
 
 @app.get("/api/v1/dispatch/nearby")
 def get_nearby_dispatch(hazard: str, lat: float, lon: float):
@@ -392,13 +403,7 @@ def get_nearby_dispatch(hazard: str, lat: float, lon: float):
         "location": {"lat": lat, "lon": lon},
         "activated_facilities": activated,
     }
-from datetime import datetime, timedelta
-from typing import Optional
-import sqlite3
 
-def _get_db_path() -> str:
-    # Apne project ke actual SQLite path se match karein
-    return "app/data/rescuedesk.db"
 
 @app.get("/api/v1/dashboard/summary")
 def get_dashboard_summary(period: str = "all"):
@@ -406,32 +411,31 @@ def get_dashboard_summary(period: str = "all"):
     period: 'daily' | 'weekly' | 'monthly' | 'all'
     Returns Total, Active, Resolved, Pending, Dispatched, Rejected counts.
     """
-    conn = sqlite3.connect(_get_db_path())
-    conn.row_factory = sqlite3.Row
-    cur = conn.cursor()
-
-    now = datetime.utcnow()
+    now = datetime.now()
     where_clause = ""
     params = ()
 
     if period == "daily":
-        since = (now - timedelta(days=1)).isoformat()
+        since = (now - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
         where_clause = "WHERE created_at >= ?"
         params = (since,)
     elif period == "weekly":
-        since = (now - timedelta(days=7)).isoformat()
+        since = (now - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
         where_clause = "WHERE created_at >= ?"
         params = (since,)
     elif period == "monthly":
-        since = (now - timedelta(days=30)).isoformat()
+        since = (now - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
         where_clause = "WHERE created_at >= ?"
         params = (since,)
 
-    cur.execute(f"SELECT status, COUNT(*) as cnt FROM incidents {where_clause} GROUP BY status", params)
-    rows = cur.fetchall()
-    conn.close()
+    with get_conn() as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            f"SELECT status, COUNT(*) as cnt FROM incidents {where_clause} GROUP BY status",
+            params,
+        ).fetchall()
 
-    counts = {r["status"].upper(): r["cnt"] for r in rows}
+    counts = {str(r["status"]).upper(): r["cnt"] for r in rows}
     pending = counts.get("PENDING_APPROVAL", 0) + counts.get("PENDING", 0)
     dispatched = counts.get("DISPATCHED", 0)
     resolved = counts.get("RESOLVED", 0) + counts.get("CLOSED", 0)
@@ -455,31 +459,41 @@ def get_dashboard_incidents(period: str = "all", status: Optional[str] = None):
     """
     Returns full emergency list with location, severity, status, and unit for the dashboard table & map.
     """
-    conn = sqlite3.connect(_get_db_path())
-    conn.row_factory = sqlite3.Row
-    cur = conn.cursor()
-
-    now = datetime.utcnow()
+    now = datetime.now()
     clauses = []
     params = []
 
     if period == "daily":
         clauses.append("created_at >= ?")
-        params.append((now - timedelta(days=1)).isoformat())
+        params.append((now - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S"))
     elif period == "weekly":
         clauses.append("created_at >= ?")
-        params.append((now - timedelta(days=7)).isoformat())
+        params.append((now - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S"))
     elif period == "monthly":
         clauses.append("created_at >= ?")
-        params.append((now - timedelta(days=30)).isoformat())
+        params.append((now - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S"))
 
     if status and status.upper() != "ALL":
         clauses.append("UPPER(status) = ?")
         params.append(status.upper())
 
     where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-    cur.execute(f"SELECT * FROM incidents {where_sql} ORDER BY id DESC LIMIT 200", tuple(params))
-    items = [dict(r) for r in cur.fetchall()]
-    conn.close()
-    return {"period": period, "count": len(items), "incidents": items}
+    with get_conn() as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            f"SELECT * FROM incidents {where_sql} ORDER BY id DESC LIMIT 200",
+            tuple(params),
+        ).fetchall()
 
+    items = []
+    for r in rows:
+        d = dict(r)
+        if "location" not in d:
+            d["location"] = d.get("zone", "Pakistan")
+        if "hazard" not in d:
+            d["hazard"] = d.get("hazard_type", "security")
+        if "unit" not in d:
+            d["unit"] = d.get("recommended_unit", "Pending")
+        items.append(d)
+
+    return {"period": period, "count": len(items), "incidents": items}
