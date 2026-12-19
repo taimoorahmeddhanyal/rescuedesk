@@ -392,3 +392,94 @@ def get_nearby_dispatch(hazard: str, lat: float, lon: float):
         "location": {"lat": lat, "lon": lon},
         "activated_facilities": activated,
     }
+from datetime import datetime, timedelta
+from typing import Optional
+import sqlite3
+
+def _get_db_path() -> str:
+    # Apne project ke actual SQLite path se match karein
+    return "app/data/rescuedesk.db"
+
+@app.get("/api/v1/dashboard/summary")
+def get_dashboard_summary(period: str = "all"):
+    """
+    period: 'daily' | 'weekly' | 'monthly' | 'all'
+    Returns Total, Active, Resolved, Pending, Dispatched, Rejected counts.
+    """
+    conn = sqlite3.connect(_get_db_path())
+    conn.row_factory = sqlite3.Row
+    cur = conn.cursor()
+
+    now = datetime.utcnow()
+    where_clause = ""
+    params = ()
+
+    if period == "daily":
+        since = (now - timedelta(days=1)).isoformat()
+        where_clause = "WHERE created_at >= ?"
+        params = (since,)
+    elif period == "weekly":
+        since = (now - timedelta(days=7)).isoformat()
+        where_clause = "WHERE created_at >= ?"
+        params = (since,)
+    elif period == "monthly":
+        since = (now - timedelta(days=30)).isoformat()
+        where_clause = "WHERE created_at >= ?"
+        params = (since,)
+
+    cur.execute(f"SELECT status, COUNT(*) as cnt FROM incidents {where_clause} GROUP BY status", params)
+    rows = cur.fetchall()
+    conn.close()
+
+    counts = {r["status"].upper(): r["cnt"] for r in rows}
+    pending = counts.get("PENDING_APPROVAL", 0) + counts.get("PENDING", 0)
+    dispatched = counts.get("DISPATCHED", 0)
+    resolved = counts.get("RESOLVED", 0) + counts.get("CLOSED", 0)
+    rejected = counts.get("REJECTED", 0)
+    total = sum(counts.values())
+    active = pending + dispatched
+
+    return {
+        "period": period,
+        "total_emergencies": total,
+        "active_emergencies": active,
+        "resolved_emergencies": resolved,
+        "pending": pending,
+        "dispatched": dispatched,
+        "rejected": rejected,
+    }
+
+
+@app.get("/api/v1/dashboard/incidents")
+def get_dashboard_incidents(period: str = "all", status: Optional[str] = None):
+    """
+    Returns full emergency list with location, severity, status, and unit for the dashboard table & map.
+    """
+    conn = sqlite3.connect(_get_db_path())
+    conn.row_factory = sqlite3.Row
+    cur = conn.cursor()
+
+    now = datetime.utcnow()
+    clauses = []
+    params = []
+
+    if period == "daily":
+        clauses.append("created_at >= ?")
+        params.append((now - timedelta(days=1)).isoformat())
+    elif period == "weekly":
+        clauses.append("created_at >= ?")
+        params.append((now - timedelta(days=7)).isoformat())
+    elif period == "monthly":
+        clauses.append("created_at >= ?")
+        params.append((now - timedelta(days=30)).isoformat())
+
+    if status and status.upper() != "ALL":
+        clauses.append("UPPER(status) = ?")
+        params.append(status.upper())
+
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    cur.execute(f"SELECT * FROM incidents {where_sql} ORDER BY id DESC LIMIT 200", tuple(params))
+    items = [dict(r) for r in cur.fetchall()]
+    conn.close()
+    return {"period": period, "count": len(items), "incidents": items}
+
