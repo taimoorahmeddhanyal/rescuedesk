@@ -346,7 +346,6 @@
   </nav>
 
   <div class="container">
-    <!-- Period & Status Filter -->
     <div class="toolbar">
       <div class="report-tabs" id="report-tabs">
         <button data-period="all" class="active">All Time</button>
@@ -366,7 +365,6 @@
       </div>
     </div>
 
-    <!-- 6 KPI Summary Cards -->
     <div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-label">Total Emergencies</div><div class="kpi-val" id="kpi-total">0</div></div>
       <div class="kpi-card"><div class="kpi-label">Active Emergencies</div><div class="kpi-val" id="kpi-active" style="color:var(--orange)">0</div></div>
@@ -376,7 +374,6 @@
       <div class="kpi-card"><div class="kpi-label">Rejected</div><div class="kpi-val" id="kpi-rejected" style="color:var(--red)">0</div></div>
     </div>
 
-    <!-- SECTION 1: COMMAND & MAP -->
     <section id="sec-command" class="section active">
       <div class="grid-2">
         <div class="panel" style="margin-bottom:0;">
@@ -410,7 +407,6 @@
       </div>
     </section>
 
-    <!-- SECTION 2: REPORT EMERGENCY + VOICE AGENT -->
     <section id="sec-report" class="section">
       <div class="panel" style="margin-bottom:14px; border-left:4px solid var(--teal);">
         <div class="panel-header">
@@ -505,7 +501,6 @@
       </div>
     </section>
 
-    <!-- SECTION 3: DISPATCH & STATIONS -->
     <section id="sec-dispatch" class="section">
       <div class="panel">
         <div class="panel-header">
@@ -539,7 +534,6 @@
       </div>
     </section>
 
-    <!-- SECTION 4: REPORTS & LOGS -->
     <section id="sec-reports" class="section">
       <div class="panel">
         <div class="panel-header">
@@ -570,7 +564,6 @@
     </section>
   </div>
 
-  <!-- Detail Modal -->
   <div class="detail-modal" id="detail-modal" onclick="if(event.target===this) closeModal()">
     <div class="detail-box">
       <h3 id="modal-title" style="margin-top:0;">Emergency Details</h3>
@@ -617,7 +610,6 @@
     const markerLayer = L.layerGroup().addTo(pkMap);
     const routeLayer = L.layerGroup().addTo(pkMap);
 
-    // Click on map to pre-fill report coordinates
     pkMap.on("click", function(e) {
       document.getElementById("rep-lat").value = e.latlng.lat.toFixed(5);
       document.getElementById("rep-lon").value = e.latlng.lng.toFixed(5);
@@ -1140,8 +1132,7 @@
       if (!lastIncidents.length) return showToast("No records to export");
       const headers = ["id", "hazard", "location", "severity", "status", "unit", "created_at"];
       const rows = lastIncidents.map(i => headers.map(h => `"${String(i[h] ?? "").replace(/"/g, '""')}"`).join(","));
-      const blob = new Blob([[headers.join(","), ...rows].join("
-")], { type: "text/csv;charset=utf-8;" });
+      const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `rescuedesk_${currentPeriod}_report.csv`;
