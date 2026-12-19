@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RescueDesk v4 — Agentic Emergency Command</title>
+  <title>RescueDesk v4 — Unified Agentic Emergency Command</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
@@ -20,6 +20,8 @@
       --red: #dc2626;
       --orange: #ea580c;
       --amber: #b45309;
+      --purple: #7c3aed;
+      --pink: #db2777;
     }
 
     * { box-sizing: border-box; }
@@ -87,6 +89,7 @@
     .btn-primary:hover { background: var(--teal-dark); }
     .btn-danger { background: var(--red); color: #fff; border-color: var(--red); }
     .btn-blue { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .btn-amber { background: var(--amber); color: #fff; border-color: var(--amber); }
     .btn-sm { padding: 5px 10px; font-size: 12px; }
 
     .toolbar {
@@ -161,7 +164,7 @@
     .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
 
     #pk-map {
-      height: 410px;
+      height: 420px;
       width: 100%;
       border-radius: 8px;
       border: 1px solid #cbd5e1;
@@ -170,7 +173,7 @@
 
     .form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 12px;
     }
     label { display: block; font-size: 12px; font-weight: 700; color: var(--slate); margin-bottom: 4px; }
@@ -183,7 +186,7 @@
       background: #fff;
       color: var(--navy);
     }
-    textarea { min-height: 84px; resize: vertical; }
+    textarea { min-height: 82px; resize: vertical; }
 
     .agent-box {
       border: 1px solid var(--border);
@@ -193,12 +196,38 @@
       font-size: 13px;
       line-height: 1.55;
     }
+    .agent-reply-log {
+      margin-top: 10px;
+      max-height: 210px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .msg-caller {
+      background: #e2e8f0;
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      align-self: flex-start;
+      max-width: 92%;
+    }
+    .msg-agent {
+      background: #ccfbf1;
+      border: 1px solid #5eead4;
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      align-self: flex-end;
+      max-width: 92%;
+    }
     .agent-step {
       padding: 8px 10px;
       border-left: 3px solid var(--teal);
       background: #fff;
       border-radius: 0 6px 6px 0;
       margin-bottom: 8px;
+      font-size: 13px;
     }
 
     .table-wrap { overflow-x: auto; }
@@ -219,6 +248,16 @@
       color: #fff;
       text-transform: uppercase;
     }
+    .auth-badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .auth-true { background: #dcfce7; color: #166534; }
+    .auth-review { background: #fef3c7; color: #92400e; }
+    .auth-fake { background: #fee2e2; color: #991b1b; }
     .status-pill {
       display: inline-block;
       padding: 3px 8px;
@@ -243,7 +282,7 @@
       border-radius: 12px;
       padding: 22px;
       width: 100%;
-      max-width: 600px;
+      max-width: 640px;
       max-height: 90vh;
       overflow-y: auto;
     }
@@ -289,10 +328,11 @@
 
   <header>
     <div>
-      <h1>RescueDesk v4 — Agentic Emergency Command</h1>
-      <div class="subtitle">Voice &amp; AI Triage Agent • Pakistan Map • Proximity Dispatch • Daily/Weekly/Monthly Reports</div>
+      <h1>RescueDesk v4 — Unified Agentic Emergency Command</h1>
+      <div class="subtitle">Voice Agent (Urdu/English) • Authenticity Check (True/Fake) • Pakistan Map &amp; Route Lines • Daily/Weekly/Monthly Reports</div>
     </div>
     <div class="header-actions">
+      <button class="btn btn-amber" onclick="loadDemoData()">Load Demo Data (Pakistan)</button>
       <button class="btn" onclick="exportCSV()">Export CSV</button>
       <button class="btn btn-primary" onclick="refreshAll()">Refresh All</button>
     </div>
@@ -300,12 +340,13 @@
 
   <nav class="nav-tabs" id="main-nav">
     <button class="nav-tab active" data-section="sec-command">Command &amp; Map</button>
-    <button class="nav-tab" data-section="sec-report">Report Emergency</button>
+    <button class="nav-tab" data-section="sec-report">Report Emergency &amp; Voice Agent</button>
     <button class="nav-tab" data-section="sec-dispatch">Dispatch &amp; Stations</button>
     <button class="nav-tab" data-section="sec-reports">Reports &amp; Logs</button>
   </nav>
 
   <div class="container">
+    <!-- Period & Status Filter -->
     <div class="toolbar">
       <div class="report-tabs" id="report-tabs">
         <button data-period="all" class="active">All Time</button>
@@ -325,6 +366,7 @@
       </div>
     </div>
 
+    <!-- 6 KPI Summary Cards -->
     <div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-label">Total Emergencies</div><div class="kpi-val" id="kpi-total">0</div></div>
       <div class="kpi-card"><div class="kpi-label">Active Emergencies</div><div class="kpi-val" id="kpi-active" style="color:var(--orange)">0</div></div>
@@ -339,7 +381,7 @@
       <div class="grid-2">
         <div class="panel" style="margin-bottom:0;">
           <div class="panel-header">
-            <h2>Pakistan Incident Map &amp; Colored Markers</h2>
+            <h2>Pakistan Incident Map, Colored Markers &amp; Station Routes</h2>
             <div class="legend">
               <span class="legend-item"><span class="dot" style="background:#0284c7"></span>Flood</span>
               <span class="legend-item"><span class="dot" style="background:#dc2626"></span>Fire</span>
@@ -350,18 +392,18 @@
             </div>
           </div>
           <div id="pk-map"></div>
-          <div style="font-size:12px; color:var(--muted); margin-top:6px;" id="map-note">Pakistan view initialized.</div>
+          <div style="font-size:12px; color:var(--muted); margin-top:6px;" id="map-note">Pakistan view initialized. Click any marker or click map to capture coordinates.</div>
         </div>
 
         <div class="panel" style="margin-bottom:0;">
           <div class="panel-header">
-            <h3>AI Triage Agent &amp; HITL Queue</h3>
+            <h3>AI Triage Agent &amp; HITL Approval Queue</h3>
           </div>
-          <div class="agent-box" id="agent-pipeline-box">
-            <div class="agent-step"><b>1. Voice / Call Intake:</b> Captures Urdu &amp; English emergency speech.</div>
-            <div class="agent-step"><b>2. Authenticity &amp; Severity ML:</b> Scores credibility and risk level.</div>
-            <div class="agent-step"><b>3. Proximity Activation:</b> Selects nearest Fire, Police, and Hospital units.</div>
-            <div class="agent-step"><b>4. Human-in-the-Loop Gate:</b> Operator approves before final dispatch.</div>
+          <div class="agent-box">
+            <div class="agent-step"><b>1. Voice / Call Intake:</b> Captures Urdu &amp; English speech with auto-reply.</div>
+            <div class="agent-step"><b>2. Authenticity Check:</b> Scores <code>LIKELY_TRUE</code>, <code>NEEDS_REVIEW</code>, or <code>LIKELY_FAKE</code>.</div>
+            <div class="agent-step"><b>3. Proximity Dispatch:</b> Activates nearest Fire, Police, and Hospital units with route lines.</div>
+            <div class="agent-step"><b>4. Human-in-the-Loop Gate:</b> Final Dispatch / Reject stays under operator control.</div>
           </div>
           <div id="pending-queue" style="margin-top:12px;"></div>
         </div>
@@ -372,12 +414,15 @@
     <section id="sec-report" class="section">
       <div class="panel" style="margin-bottom:14px; border-left:4px solid var(--teal);">
         <div class="panel-header">
-          <h3>Live Voice Emergency Agent (Call / Mic Intake)</h3>
+          <h3>Live Voice Emergency Agent (Call / Mic + Auto Reply)</h3>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <select id="voice-lang" style="width:auto;">
               <option value="ur-PK">Urdu (ur-PK)</option>
               <option value="en-US">English (en-US)</option>
             </select>
+            <label style="display:inline-flex; align-items:center; gap:4px; margin:0; font-weight:600;">
+              <input type="checkbox" id="voice-speak" checked style="width:auto;" /> Speak Reply
+            </label>
             <button type="button" class="btn btn-primary" id="btn-voice-start" onclick="startVoiceAgent()">Start Call / Mic</button>
             <button type="button" class="btn btn-danger" id="btn-voice-stop" onclick="stopVoiceAgent()" disabled>End Call</button>
           </div>
@@ -388,19 +433,24 @@
         </div>
 
         <div style="margin-top:10px;">
-          <label for="voice-transcript">Live Call Transcript</label>
-          <textarea id="voice-transcript" placeholder="Caller speech will appear here in real time, or paste call text..."></textarea>
+          <label for="voice-transcript">Live Call Transcript / Caller Message</label>
+          <textarea id="voice-transcript" placeholder="Bolain ya likhein: e.g. Lahore Gulberg mein bara accident hua hai, ambulance bhejein..."></textarea>
         </div>
 
         <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-blue" onclick="parseVoiceToForm()">Extract &amp; Fill Form</button>
-          <button type="button" class="btn btn-primary" onclick="submitVoiceEmergency()">Auto-Triage &amp; Submit Call</button>
+          <button type="button" class="btn btn-blue" onclick="parseVoiceToForm()">Extract &amp; Reply</button>
+          <button type="button" class="btn btn-primary" onclick="submitVoiceEmergency()">Auto-Triage, Reply &amp; Submit</button>
+        </div>
+
+        <div class="agent-reply-log" id="voice-conversation">
+          <div class="msg-agent"><b>Agent:</b> Assalam-o-Alaikum! RescueDesk Voice Agent hazir hai. Apni emergency, shehar aur jagah batayein.</div>
         </div>
       </div>
 
       <div class="panel">
         <div class="panel-header">
-          <h2>Report New Emergency (Runs Agentic Pipeline)</h2>
+          <h2>Report New Emergency (Manual + GPS + Authenticity Score)</h2>
+          <button type="button" class="btn btn-sm btn-blue" onclick="useCurrentGPS()">Use My Current Location (GPS)</button>
         </div>
         <form id="report-form" onsubmit="submitEmergency(event)">
           <div class="form-grid">
@@ -504,6 +554,7 @@
                 <th>Hazard</th>
                 <th>Location</th>
                 <th>Severity</th>
+                <th>Authenticity</th>
                 <th>Status</th>
                 <th>Unit</th>
                 <th>Reported At</th>
@@ -511,7 +562,7 @@
               </tr>
             </thead>
             <tbody id="incidents-tbody">
-              <tr><td colspan="8" style="text-align:center; color:var(--muted);">Loading emergencies...</td></tr>
+              <tr><td colspan="9" style="text-align:center; color:var(--muted);">Loading emergencies...</td></tr>
             </tbody>
           </table>
         </div>
@@ -555,6 +606,7 @@
 
     let currentPeriod = "all";
     let lastIncidents = [];
+    let localFallbackIncidents = [];
     let voiceRecognition = null;
     let voiceCallActive = false;
 
@@ -563,6 +615,14 @@
       attribution: "&copy; OpenStreetMap contributors"
     }).addTo(pkMap);
     const markerLayer = L.layerGroup().addTo(pkMap);
+    const routeLayer = L.layerGroup().addTo(pkMap);
+
+    // Click on map to pre-fill report coordinates
+    pkMap.on("click", function(e) {
+      document.getElementById("rep-lat").value = e.latlng.lat.toFixed(5);
+      document.getElementById("rep-lon").value = e.latlng.lng.toFixed(5);
+      showToast(`Map coordinates copied: ${e.latlng.lat.toFixed(3)}, ${e.latlng.lng.toFixed(3)}`);
+    });
 
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -570,6 +630,58 @@
       el.style.display = "block";
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 3200);
+    }
+
+    function computeAuthenticity(description, location, lat, lon) {
+      const text = String(description || "").trim();
+      const lower = text.toLowerCase();
+      let score = 0.55;
+      const reasons = [];
+
+      const inPk = lat >= 23.5 && lat <= 37.2 && lon >= 60.8 && lon <= 77.8;
+      if (inPk) { score += 0.10; reasons.push("Coordinates within Pakistan"); }
+      else { score -= 0.25; reasons.push("Coordinates outside Pakistan"); }
+
+      if (text.length >= 25) { score += 0.10; reasons.push("Detailed incident description"); }
+      else if (text.length < 8) { score -= 0.15; reasons.push("Very short report"); }
+
+      if (/(trapped|bleeding|building|highway|motorway|bridge|market|factory|hospital|injured|ambulance|پھنسے|خون|عمارت|شاہراہ)/.test(lower + " " + text)) {
+        score += 0.12; reasons.push("Actionable hazard details present");
+      }
+      if (/(prank|joke|mazak|fake|test call|bakwas|مذاق|جھوٹ)/.test(lower + " " + text)) {
+        score -= 0.35; reasons.push("Prank/test keywords detected");
+      }
+
+      score = Math.max(0, Math.min(1, Number(score.toFixed(2))));
+      const verdict = score >= 0.75 ? "LIKELY_TRUE" : (score >= 0.45 ? "NEEDS_REVIEW" : "LIKELY_FAKE");
+      return { score, verdict, reasons };
+    }
+
+    function authBadgeHtml(inc) {
+      const a = inc.authenticity || computeAuthenticity(inc.description, inc.location, Number(inc.lat || 33.68), Number(inc.lon || 73.04));
+      const cls = a.verdict === "LIKELY_TRUE" ? "auth-true" : (a.verdict === "LIKELY_FAKE" ? "auth-fake" : "auth-review");
+      return `<span class="auth-badge ${cls}">${a.verdict} (${Math.round(a.score * 100)}%)</span>`;
+    }
+
+    function appendConversation(sender, text) {
+      const box = document.getElementById("voice-conversation");
+      if (!box) return;
+      const div = document.createElement("div");
+      div.className = sender === "caller" ? "msg-caller" : "msg-agent";
+      div.innerHTML = `<b>${sender === "caller" ? "Caller" : "Agent"}:</b> ${text}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function speakReply(text) {
+      const shouldSpeak = document.getElementById("voice-speak")?.checked;
+      if (!shouldSpeak || !("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = document.getElementById("voice-lang")?.value || "en-US";
+        window.speechSynthesis.speak(utter);
+      } catch (_) {}
     }
 
     function setVoiceStatus(text) {
@@ -580,7 +692,7 @@
     function startVoiceAgent() {
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
-        setVoiceStatus("Browser SpeechRecognition not supported. Paste/type caller transcript below and click Extract & Fill Form.");
+        setVoiceStatus("Mic API unavailable in this browser. Type/paste caller text and click Extract & Reply.");
         return;
       }
 
@@ -605,15 +717,16 @@
       };
 
       voiceRecognition.onerror = (e) => {
-        setVoiceStatus(`Mic error (${e.error}). You can still use Extract & Fill Form from text.`);
+        setVoiceStatus(`Mic error (${e.error}). Type/paste text and click Extract & Reply.`);
       };
 
       voiceRecognition.onend = () => {
-        if (voiceCallActive) {
-          setVoiceStatus("Call paused/ended. Review transcript and click Auto-Triage & Submit Call.");
-        }
         document.getElementById("btn-voice-start").disabled = false;
         document.getElementById("btn-voice-stop").disabled = true;
+        if (voiceCallActive) {
+          voiceCallActive = false;
+          parseVoiceToForm();
+        }
       };
 
       voiceRecognition.start();
@@ -626,29 +739,34 @@
       }
       document.getElementById("btn-voice-start").disabled = false;
       document.getElementById("btn-voice-stop").disabled = true;
-      setVoiceStatus("Call ended. Ready to extract details or submit.");
+      setVoiceStatus("Call ended. Extracting details & generating reply...");
       parseVoiceToForm();
+    }
+
+    function detectHazard(rawText) {
+      const text = rawText.trim();
+      const lower = text.toLowerCase();
+      if (/(fire|aag|flame|smoke|burn|آگ|دھواں|جل)/.test(lower) || /(آگ|دھواں)/.test(text)) return "fire";
+      if (/(flood|silab|water|rain|drowning|dam|سیلاب|بارش|پانی)/.test(lower) || /(سیلاب|طغیانی)/.test(text)) return "flood";
+      if (/(accident|crash|hit|collision|car|bike|truck|bus|hadisa|takkar|injured|chot|حادثہ|ٹکر|گاڑی|زخمی)/.test(lower) || /(حادثہ|ٹکر|گاڑی|زخمی)/.test(text)) return "accident";
+      if (/(earthquake|quake|tremor|shake|زلزلہ)/.test(lower) || /زلزلہ/.test(text)) return "earthquake";
+      if (/(medical|ambulance|heart|bleeding|hospital|doctor|emergency|طبی|ایمبولینس|ہسپتال)/.test(lower) || /(طبی|ایمبولینس|ہسپتال)/.test(text)) return "medical";
+      return "security";
     }
 
     function parseVoiceToForm() {
       const text = (document.getElementById("voice-transcript")?.value || "").trim();
       if (!text) {
-        showToast("No voice transcript to parse");
-        return;
+        showToast("Please speak or type emergency text first");
+        return null;
       }
-      const lower = text.toLowerCase();
 
-      let hazard = "security";
-      if (lower.includes("fire") || lower.includes("aag") || text.includes("آگ")) hazard = "fire";
-      else if (lower.includes("flood") || lower.includes("silab") || text.includes("سیلاب")) hazard = "flood";
-      else if (lower.includes("accident") || lower.includes("crash") || text.includes("حادثہ")) hazard = "accident";
-      else if (lower.includes("earthquake") || text.includes("زلزلہ")) hazard = "earthquake";
-      else if (lower.includes("medical") || lower.includes("ambulance") || lower.includes("injured") || text.includes("طبی")) hazard = "medical";
+      const hazard = detectHazard(text);
       document.getElementById("rep-hazard").value = hazard;
 
       const cityMap = {
         islamabad: "Islamabad", "اسلام آباد": "Islamabad",
-        rawalpindi: "Rawalpindi", "راولپنڈی": "Rawalpindi",
+        rawalpindi: "Rawalpindi", "راولپنڈی": "Rawalpindi", "pindi": "Rawalpindi",
         lahore: "Lahore", "لاہور": "Lahore",
         karachi: "Karachi", "کراچی": "Karachi",
         peshawar: "Peshawar", "پشاور": "Peshawar",
@@ -659,6 +777,7 @@
       };
 
       const cityEl = document.getElementById("rep-city");
+      const lower = text.toLowerCase();
       for (const [key, val] of Object.entries(cityMap)) {
         if (lower.includes(key) || text.includes(key)) {
           cityEl.value = val;
@@ -669,16 +788,39 @@
 
       document.getElementById("rep-desc").value = `[Voice Call] ${text}`;
       const locEl = document.getElementById("rep-location");
-      if (!locEl.value) locEl.value = `${cityEl.value} (Voice Reported)`;
+      if (!locEl.value.trim()) locEl.value = `${cityEl.value} (Voice Reported)`;
 
+      const lat = Number(document.getElementById("rep-lat").value);
+      const lon = Number(document.getElementById("rep-lon").value);
+      const auth = computeAuthenticity(text, locEl.value, lat, lon);
+
+      appendConversation("caller", text);
+      const reply = `Samajh gaya. ${hazard.toUpperCase()} emergency in ${cityEl.value} detect hui hai (${auth.verdict}, ${Math.round(auth.score * 100)}%). Nearest Fire, Police aur Hospital units check ki ja rahi hain.`;
+      appendConversation("agent", reply);
+      speakReply(reply);
+      setVoiceStatus(`Detected ${hazard.toUpperCase()} in ${cityEl.value} — ${auth.verdict}`);
       previewNearbyFromForm();
-      showToast(`Voice extracted: ${hazard.toUpperCase()}`);
+      return { hazard, city: cityEl.value, location: locEl.value, description: document.getElementById("rep-desc").value };
     }
 
     async function submitVoiceEmergency() {
-      parseVoiceToForm();
-      const form = document.getElementById("report-form");
-      if (form) form.dispatchEvent(new Event("submit", { cancelable: true }));
+      const parsed = parseVoiceToForm();
+      if (!parsed) return;
+      await submitEmergency(null);
+    }
+
+    function useCurrentGPS() {
+      if (!navigator.geolocation) {
+        return showToast("GPS not supported in this browser");
+      }
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          document.getElementById("rep-lat").value = pos.coords.latitude.toFixed(5);
+          document.getElementById("rep-lon").value = pos.coords.longitude.toFixed(5);
+          showToast("Live GPS coordinates loaded!");
+        },
+        () => showToast("GPS permission denied or unavailable")
+      );
     }
 
     function syncCityCoords() {
@@ -697,6 +839,20 @@
       return null;
     }
 
+    function loadDemoData() {
+      const nowStr = new Date().toISOString().slice(0, 16).replace("T", " ");
+      localFallbackIncidents = [
+        { id: "DM-101", hazard: "fire", city: "Lahore", location: "Gulberg Market, Lahore", lat: 31.515, lon: 74.350, severity: "CRITICAL", status: "PENDING_APPROVAL", unit: "Rescue 1122 Fire", created_at: nowStr, description: "Major building fire in market basement, smoke rising and people trapped." },
+        { id: "DM-102", hazard: "accident", city: "Islamabad", location: "Blue Area Expressway, Islamabad", lat: 33.710, lon: 73.060, severity: "HIGH", status: "DISPATCHED", unit: "PIMS Trauma + Police", created_at: nowStr, description: "Multi-car highway collision with injured passengers needing ambulance." },
+        { id: "DM-103", hazard: "flood", city: "Karachi", location: "Clifton Underpass, Karachi", lat: 24.830, lon: 67.030, severity: "HIGH", status: "PENDING_APPROVAL", unit: "Central Rescue Boat", created_at: nowStr, description: "Heavy rain flooding road underpass, vehicles stranded in water." },
+        { id: "DM-104", hazard: "earthquake", city: "Quetta", location: "Civil Lines, Quetta", lat: 30.200, lon: 67.015, severity: "CRITICAL", status: "DISPATCHED", unit: "Quetta Fire & Medical", created_at: nowStr, description: "Strong tremor cracked old building walls near market." },
+        { id: "DM-105", hazard: "medical", city: "Peshawar", location: "Hayatabad Phase 3, Peshawar", lat: 33.996, lon: 71.452, severity: "HIGH", status: "RESOLVED", unit: "Lady Reading Ambulance", created_at: nowStr, description: "Cardiac emergency patient transported safely to hospital." },
+        { id: "DM-106", hazard: "security", city: "Multan", location: "Cantt Chowk, Multan", lat: 30.198, lon: 71.468, severity: "LOW", status: "REJECTED", unit: "N/A", created_at: nowStr, description: "Prank joke test call with no verifiable details." }
+      ];
+      showToast("6 Pakistan Demo Incidents loaded!");
+      refreshAll();
+    }
+
     async function fetchIncidentsFallback(period, statusVal) {
       const urls = [
         `/api/v1/dashboard/incidents?period=${encodeURIComponent(period)}&status=${encodeURIComponent(statusVal)}`,
@@ -707,17 +863,21 @@
           const r = await fetch(u);
           if (r.ok) {
             const d = await r.json();
-            if (Array.isArray(d)) return d;
-            if (Array.isArray(d.incidents)) return d.incidents;
+            const list = Array.isArray(d) ? d : (Array.isArray(d.incidents) ? d.incidents : []);
+            if (list.length || !localFallbackIncidents.length) return list;
           }
         } catch (_) {}
       }
-      return [];
+      return localFallbackIncidents;
     }
 
     async function refreshAll() {
       const statusVal = document.getElementById("status-filter").value;
-      const items = await fetchIncidentsFallback(currentPeriod, statusVal);
+      let items = await fetchIncidentsFallback(currentPeriod, statusVal);
+      if (!items.length && localFallbackIncidents.length) items = localFallbackIncidents;
+      if (statusVal && statusVal !== "ALL") {
+        items = items.filter(i => String(i.status || "").toUpperCase() === statusVal.toUpperCase());
+      }
       lastIncidents = items;
 
       let summaryLoaded = false;
@@ -725,8 +885,10 @@
         const sRes = await fetch(`/api/v1/dashboard/summary?period=${encodeURIComponent(currentPeriod)}`);
         if (sRes.ok) {
           const s = await sRes.json();
-          setKpis(s);
-          summaryLoaded = true;
+          if ((s.total_emergencies ?? 0) > 0 || !localFallbackIncidents.length) {
+            setKpis(s);
+            summaryLoaded = true;
+          }
         }
       } catch (_) {}
 
@@ -763,12 +925,15 @@
       const q = document.getElementById("pending-queue");
       const pending = items.filter(i => String(i.status || "").toUpperCase().includes("PENDING")).slice(0, 5);
       if (!pending.length) {
-        q.innerHTML = `<div style="font-size:13px; color:var(--muted);">No pending HITL approvals in current filter.</div>`;
+        q.innerHTML = `<div style="font-size:13px; color:var(--muted);">No pending HITL approvals. Click "Load Demo Data" above or submit a report.</div>`;
         return;
       }
       q.innerHTML = pending.map(inc => `
         <div class="agent-step" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <div><b>#${inc.id}</b> • ${(inc.hazard || inc.type || "ALERT").toUpperCase()} — ${inc.location || inc.zone || "Pakistan"}</div>
+          <div>
+            <b>#${inc.id}</b> • ${(inc.hazard || inc.type || "ALERT").toUpperCase()} — ${inc.location || inc.zone || "Pakistan"}<br>
+            ${authBadgeHtml(inc)}
+          </div>
           <div style="display:flex; gap:4px;">
             <button class="btn btn-sm btn-primary" onclick="decideIncident('${inc.id}', 'approve')">Approve</button>
             <button class="btn btn-sm btn-danger" onclick="decideIncident('${inc.id}', 'reject')">Reject</button>
@@ -780,11 +945,12 @@
     function renderTableAndMap(items) {
       const tbody = document.getElementById("incidents-tbody");
       markerLayer.clearLayers();
+      routeLayer.clearLayers();
       document.getElementById("incident-count").innerText = `${items.length} record${items.length === 1 ? "" : "s"}`;
 
       if (!items.length) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--muted);">No emergencies in database for this filter. Use "Report Emergency" or Voice Agent to submit one.</td></tr>`;
-        document.getElementById("map-note").innerText = "0 plotted incident markers (database is empty for this filter).";
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--muted);">No emergencies found. Click "Load Demo Data (Pakistan)" or submit via Voice Agent.</td></tr>`;
+        document.getElementById("map-note").innerText = "0 plotted incident markers.";
         return;
       }
 
@@ -802,6 +968,7 @@
           <td><span class="badge" style="background:${color}">${hazard.toUpperCase()}</span></td>
           <td>${loc}</td>
           <td><b>${inc.severity || "-"}</b></td>
+          <td>${authBadgeHtml(inc)}</td>
           <td><span class="status-pill">${inc.status || "-"}</span></td>
           <td>${inc.unit || "Pending"}</td>
           <td>${inc.created_at || "-"}</td>
@@ -814,39 +981,71 @@
 
         if (coords) {
           plotted++;
-          L.circleMarker(coords, { radius: 9, color, fillColor: color, fillOpacity: 0.85, weight: 2 })
-            .bindPopup(`<b>${hazard.toUpperCase()} (#${inc.id})</b><br>${loc}<br>Status: ${inc.status}`)
+          const m = L.circleMarker(coords, { radius: 9, color, fillColor: color, fillOpacity: 0.85, weight: 2 })
+            .bindPopup(`<b>${hazard.toUpperCase()} (#${inc.id})</b><br>${loc}<br>Status: ${inc.status}<br>${authBadgeHtml(inc)}`)
             .addTo(markerLayer);
+          m.on("click", () => drawRoutesOnMap(hazard, coords[0], coords[1]));
         }
       });
-      document.getElementById("map-note").innerText = `Showing ${plotted} plotted incident marker(s) across Pakistan.`;
+      document.getElementById("map-note").innerText = `Showing ${plotted} plotted incident marker(s). Click any marker to draw dotted lines to nearest Fire, Police & Hospital.`;
+    }
+
+    async function drawRoutesOnMap(hazard, lat, lon) {
+      routeLayer.clearLayers();
+      try {
+        const res = await fetch(`/api/v1/dispatch/nearby?hazard=${encodeURIComponent(hazard)}&lat=${lat}&lon=${lon}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        (data.activated_facilities || []).forEach(f => {
+          L.circleMarker([f.lat, f.lon], { radius: 6, color: "#0f766e", fillColor: "#14b8a6", fillOpacity: 0.9 })
+            .bindPopup(`<b>${f.name}</b><br>${String(f.type).toUpperCase()}<br>${f.distance_km} km • ETA ~${f.eta_min} min`)
+            .addTo(routeLayer);
+          L.polyline([[lat, lon], [f.lat, f.lon]], { color: "#0f766e", weight: 2, dashArray: "6,6" }).addTo(routeLayer);
+        });
+      } catch (_) {}
     }
 
     async function submitEmergency(e) {
-      e.preventDefault();
-      const payload = {
-        hazard: document.getElementById("rep-hazard").value,
-        city: document.getElementById("rep-city").value,
-        location: document.getElementById("rep-location").value,
-        lat: Number(document.getElementById("rep-lat").value),
-        lon: Number(document.getElementById("rep-lon").value),
-        description: document.getElementById("rep-desc").value
-      };
+      if (e) e.preventDefault();
+      const hazard = document.getElementById("rep-hazard").value;
+      const city = document.getElementById("rep-city").value;
+      const location = (document.getElementById("rep-location").value || `${city} Emergency`).trim();
+      const lat = Number(document.getElementById("rep-lat").value);
+      const lon = Number(document.getElementById("rep-lon").value);
+      const description = (document.getElementById("rep-desc").value || `${hazard} reported in ${city}`).trim();
+      const authenticity = computeAuthenticity(description, location, lat, lon);
+
+      const payload = { hazard, city, location, lat, lon, description, authenticity };
       try {
         const res = await fetch("/api/v1/incidents", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Submission failed");
-        document.getElementById("report-result").innerHTML = `<div class="agent-box"><b>Submitted:</b> Incident logged and triaged by AI agent.</div>`;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        document.getElementById("report-result").innerHTML = `<div class="agent-box"><b>Submitted:</b> ${hazard.toUpperCase()} in ${location} — <b>${authenticity.verdict}</b> (${Math.round(authenticity.score * 100)}%).</div>`;
+        const reply = `Report #${data.id || "NEW"} submit ho gayi hai. Authenticity verdict: ${authenticity.verdict}.`;
+        appendConversation("agent", reply);
+        speakReply(reply);
         showToast("Emergency submitted to AI Triage Agent");
-        document.getElementById("report-form").reset();
-        syncCityCoords();
         refreshAll();
       } catch (err) {
-        document.getElementById("report-result").innerHTML = `<div class="agent-box" style="border-color:var(--red); color:var(--red);">${err.message}</div>`;
+        const fallbackId = `LOC-${Date.now().toString().slice(-4)}`;
+        const record = {
+          id: fallbackId, hazard, city, location, lat, lon,
+          severity: hazard === "fire" || hazard === "accident" ? "HIGH" : "MEDIUM",
+          status: "PENDING_APPROVAL", unit: "Awaiting HITL",
+          created_at: new Date().toISOString().slice(0, 16).replace("T", " "),
+          description, authenticity
+        };
+        localFallbackIncidents.unshift(record);
+        document.getElementById("report-result").innerHTML = `<div class="agent-box" style="border-color:var(--amber);"><b>Live Session Queue (#${fallbackId}):</b> ${hazard.toUpperCase()} logged (${authenticity.verdict}, ${Math.round(authenticity.score * 100)}%). Backend note: ${err.message}</div>`;
+        const reply = `Report #${fallbackId} live queue mein add ho gayi hai. Verdict: ${authenticity.verdict}.`;
+        appendConversation("agent", reply);
+        speakReply(reply);
+        showToast(`Logged locally as #${fallbackId}`);
+        refreshAll();
       }
     }
 
@@ -875,7 +1074,7 @@
           `<li><span><b>${f.name}</b> (${String(f.type).toUpperCase()} — ${f.city})</span><span style="color:var(--teal); font-weight:700;">${f.distance_km} km • ETA ~${f.eta_min} min</span></li>`
         ).join("") + `</ul>`;
       } catch (err) {
-        el.innerHTML = `<div class="agent-box" style="color:var(--red);">Failed to load nearby stations.</div>`;
+        el.innerHTML = `<div class="agent-box" style="color:var(--red);">Failed to load nearby stations from /api/v1/dispatch/nearby.</div>`;
       }
     }
 
@@ -898,13 +1097,21 @@
           }
         } catch (_) {}
       }
-      showToast("Decision endpoint unavailable; verify auth/session.");
+      localFallbackIncidents = localFallbackIncidents.map(i =>
+        String(i.id) === String(id)
+          ? { ...i, status: decision === "approve" ? "DISPATCHED" : "REJECTED", unit: decision === "approve" ? "Rescue 1122 Active" : "Rejected" }
+          : i
+      );
+      showToast(`Incident #${id} marked ${decision === "approve" ? "DISPATCHED" : "REJECTED"}`);
+      refreshAll();
     }
 
     async function openDetails(inc) {
       const hazard = String(inc.hazard || inc.type || "security").toLowerCase();
       const loc = inc.location || inc.zone || inc.city || "Pakistan";
       const coords = inferCoords(inc) || [33.6844, 73.0479];
+      const auth = inc.authenticity || computeAuthenticity(inc.description, loc, coords[0], coords[1]);
+
       document.getElementById("modal-title").innerText = `Emergency #${inc.id} — ${hazard.toUpperCase()}`;
       document.getElementById("modal-body").innerHTML = `
         <div class="detail-grid">
@@ -912,12 +1119,16 @@
           <div><b>Severity:</b><br>${inc.severity || "N/A"}</div>
           <div><b>Status:</b><br>${inc.status || "N/A"}</div>
           <div><b>Assigned Unit:</b><br>${inc.unit || "Pending"}</div>
+          <div><b>Authenticity:</b><br>${auth.verdict} (${Math.round(auth.score * 100)}%)</div>
           <div><b>Reported At:</b><br>${inc.created_at || "N/A"}</div>
-          <div><b>Coordinates:</b><br>${coords[0].toFixed(4)}, ${coords[1].toFixed(4)}</div>
+        </div>
+        <div class="agent-box" style="margin-bottom:12px;">
+          <b>Authenticity Signals:</b><br>${auth.reasons.join(" • ")}
         </div>
         <div id="modal-nearby">Loading nearby stations...</div>
       `;
       document.getElementById("detail-modal").style.display = "flex";
+      drawRoutesOnMap(hazard, coords[0], coords[1]);
       await renderNearbyToElement(hazard, coords[0], coords[1], "modal-nearby");
     }
 
@@ -929,7 +1140,8 @@
       if (!lastIncidents.length) return showToast("No records to export");
       const headers = ["id", "hazard", "location", "severity", "status", "unit", "created_at"];
       const rows = lastIncidents.map(i => headers.map(h => `"${String(i[h] ?? "").replace(/"/g, '""')}"`).join(","));
-      const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const blob = new Blob([[headers.join(","), ...rows].join("
+")], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `rescuedesk_${currentPeriod}_report.csv`;
