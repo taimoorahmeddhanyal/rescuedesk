@@ -1072,24 +1072,41 @@
 
     async function decideIncident(id, decision) {
       const mappedDecision = (decision === "approve" || decision === "DISPATCH") ? "DISPATCH" : "REJECT";
+      const idStr = String(id);
+      if (!/^\d+$/.test(idStr)) {
+        localFallbackIncidents = localFallbackIncidents.map(i =>
+          String(i.id) === idStr
+            ? {
+                ...i,
+                status: mappedDecision === "DISPATCH" ? "DISPATCHED" : "REJECTED",
+                unit: mappedDecision === "DISPATCH" ? "Rescue 1122 Active" : "Rejected"
+              }
+            : i
+        );
+        showToast(`Demo incident #${idStr} marked ${mappedDecision === "DISPATCH" ? "DISPATCHED" : "REJECTED"}`);
+        refreshAll();
+        return;
+      }
+
       try {
-        const r = await fetch(`/api/v1/incidents/${id}/decide`, {
+        const r = await fetch(`/api/v1/incidents/${encodeURIComponent(idStr)}/decide`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ decision: mappedDecision })
         });
         if (r.ok) {
-          showToast(`Incident #${id} updated (${mappedDecision})`);
+          showToast(`Incident #${idStr} updated (${mappedDecision})`);
           refreshAll();
           return;
         }
       } catch (_) {}
+
       localFallbackIncidents = localFallbackIncidents.map(i =>
-        String(i.id) === String(id)
+        String(i.id) === idStr
           ? { ...i, status: mappedDecision === "DISPATCH" ? "DISPATCHED" : "REJECTED", unit: mappedDecision === "DISPATCH" ? "Rescue 1122 Active" : "Rejected" }
           : i
       );
-      showToast(`Incident #${id} marked ${mappedDecision === "DISPATCH" ? "DISPATCHED" : "REJECTED"}`);
+      showToast(`Incident #${idStr} marked ${mappedDecision === "DISPATCH" ? "DISPATCHED" : "REJECTED"}`);
       refreshAll();
     }
 
