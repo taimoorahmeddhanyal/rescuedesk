@@ -367,3 +367,28 @@ def export_csv():
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=rescuedesk_audit_log.csv"},
     )
+from app.geo_dispatch import (
+    INCIDENT_MARKERS,
+    PAKISTAN_CITIES,
+    FACILITIES,
+    activate_nearby_facilities,
+)
+
+@app.get("/api/v1/geo/config")
+def get_geo_config():
+    return {
+        "markers": INCIDENT_MARKERS,
+        "cities": PAKISTAN_CITIES,
+        "facilities": FACILITIES,
+    }
+
+@app.get("/api/v1/dispatch/nearby")
+def get_nearby_dispatch(hazard: str, lat: float, lon: float):
+    marker = INCIDENT_MARKERS.get(hazard.lower(), INCIDENT_MARKERS["security"])
+    activated = activate_nearby_facilities(hazard, lat, lon)
+    return {
+        "hazard": hazard,
+        "marker": marker,
+        "location": {"lat": lat, "lon": lon},
+        "activated_facilities": activated,
+    }
