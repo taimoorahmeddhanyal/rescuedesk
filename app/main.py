@@ -207,15 +207,16 @@ def get_current_user(request: Request) -> Optional[Dict[str, str]]:
 
 
 @app.get("/")
-def root(request: Request):
-    if not get_current_user(request):
-        return RedirectResponse(url="/login", status_code=302)
+def root():
+    # The dashboard page contains the single Operator/Reporter sign-in screen,
+    # so there is no separate server-side login page any more.
     return FileResponse(os.path.join(TEMPLATES_DIR, "dashboard.html"))
 
 
 @app.get("/login")
 def login_page():
-    return FileResponse(os.path.join(TEMPLATES_DIR, "login.html"))
+    # Old bookmarks of /login land on the single sign-in inside the dashboard.
+    return RedirectResponse(url="/", status_code=302)
 
 
 @app.post("/api/v1/auth/login")
