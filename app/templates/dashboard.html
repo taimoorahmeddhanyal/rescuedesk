@@ -11,10 +11,10 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root[data-theme="light"] {
-      --bg: #e8eef5;
+      --bg: #e9eff6;
       --surface: #f8fafc;
       --surface-solid: #ffffff;
-      --surface-hover: #eef2f7;
+      --surface-hover: #eef3f9;
       --input-bg: #f1f5f9;
       --border: #cbd5e1;
       --border-strong: #0f766e;
@@ -22,7 +22,7 @@
       --muted: #475569;
       --table-head: #1e293b;
       --row-hover: #eef4fa;
-      --shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+      --shadow: 0 12px 28px rgba(15, 23, 42, 0.07);
     }
 
     :root[data-theme="dark"] {
@@ -47,7 +47,7 @@
       --red: #e11d48;
       --orange: #ea580c;
       --amber: #d97706;
-      --radius: 15px;
+      --radius: 16px;
     }
 
     * { box-sizing: border-box; }
@@ -62,10 +62,10 @@
     .topbar {
       position: sticky;
       top: 0;
-      z-index: 1200;
+      z-index: 1400;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      padding: 13px 22px;
+      padding: 12px 22px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -74,14 +74,15 @@
     }
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand-mark {
-      width: 38px;
-      height: 38px;
-      border-radius: 11px;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
       background: linear-gradient(135deg, #0d9488, #0284c7);
       display: grid;
       place-items: center;
       font-weight: 800;
       color: #ffffff;
+      box-shadow: 0 6px 16px rgba(13, 148, 136, 0.25);
     }
     .brand h1 { margin: 0; font-size: 17px; font-weight: 800; }
     .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
@@ -89,8 +90,8 @@
     .topbar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .search-wrap { position: relative; }
     .search-input {
-      width: 240px;
-      padding: 8px 12px 8px 34px;
+      width: 295px;
+      padding: 8px 14px 8px 34px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--input-bg);
@@ -100,6 +101,55 @@
     }
     .search-input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px var(--teal-glow); }
     .search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 13px; pointer-events: none; }
+
+    .global-search-results {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      width: 420px;
+      max-width: 92vw;
+      max-height: 410px;
+      overflow-y: auto;
+      background: var(--surface-solid);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      z-index: 2000;
+      padding: 8px;
+    }
+    .gs-group-title {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 6px 10px 4px;
+    }
+    .gs-item {
+      width: 100%;
+      text-align: left;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      padding: 9px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+    .gs-item:hover { background: var(--surface-hover); }
+    .gs-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(13, 148, 136, 0.14);
+      color: var(--teal);
+      white-space: nowrap;
+    }
 
     .btn {
       border: 1px solid var(--border);
@@ -122,10 +172,9 @@
     .btn-blue { background: rgba(2, 132, 199, 0.14); border-color: rgba(2, 132, 199, 0.4); color: var(--blue); }
     .btn-danger { background: rgba(225, 29, 72, 0.14); border-color: rgba(225, 29, 72, 0.4); color: var(--red); }
     .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
-
     .pill-count { background: var(--red); color: #fff; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px; }
 
-    .nav-strip { max-width: 1400px; margin: 16px auto 0; padding: 0 22px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-strip { max-width: 1420px; margin: 16px auto 0; padding: 0 22px; display: flex; gap: 8px; flex-wrap: wrap; }
     .nav-tab {
       border: 1px solid var(--border);
       background: var(--surface);
@@ -138,9 +187,24 @@
     }
     .nav-tab.active { color: #ffffff; background: #0f766e; border-color: #0f766e; }
 
-    .container { max-width: 1400px; margin: 0 auto; padding: 18px 22px 44px; }
+    .container { max-width: 1420px; margin: 0 auto; padding: 18px 22px 44px; }
     .section { display: none; }
     .section.active { display: block; }
+
+    .hero-banner {
+      background: linear-gradient(125deg, rgba(13, 148, 136, 0.14), rgba(2, 132, 199, 0.12));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .hero-banner h2 { margin: 0; font-size: 18px; font-weight: 800; }
+    .hero-banner p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
 
     .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
     .seg-group { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px; gap: 4px; }
@@ -148,22 +212,35 @@
     .seg-group button.active { background: rgba(13, 148, 136, 0.16); color: #0f766e; }
     :root[data-theme="dark"] .seg-group button.active { color: #5eead4; }
 
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 18px; }
-    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 15px 16px; box-shadow: var(--shadow); }
     .kpi-label { font-size: 11px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
     .kpi-val { font-size: 28px; font-weight: 800; margin-top: 6px; }
 
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 18px; box-shadow: var(--shadow); }
     .card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
     .card-head h2, .card-head h3 { margin: 0; font-size: 16px; font-weight: 700; }
-    .grid-2 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; }
-    @media (max-width: 1020px) { .grid-2 { grid-template-columns: 1fr; } }
+    .grid-2 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+    @media (max-width: 1040px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .city-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .city-pill {
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .city-pill:hover { border-color: var(--teal); color: var(--teal); }
 
     .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }
     .legend span { display: inline-flex; align-items: center; gap: 5px; }
     .dot { width: 10px; height: 10px; border-radius: 50%; }
 
-    #pk-map { height: 430px; width: 100%; border-radius: 12px; border: 1px solid var(--border); }
+    #pk-map { height: 455px; width: 100%; border-radius: 14px; border: 1px solid var(--border); }
 
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
     label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
@@ -190,6 +267,7 @@
     th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
     th { background: var(--table-head); color: #f8fafc; font-size: 11px; text-transform: uppercase; }
     tr:hover td { background: var(--row-hover); }
+    tr.row-highlight td { background: rgba(13, 148, 136, 0.16); }
 
     .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff; text-transform: uppercase; }
     .auth-pill { padding: 3px 8px; border-radius: 7px; font-size: 11px; font-weight: 700; }
@@ -218,9 +296,12 @@
       </div>
     </div>
     <div class="topbar-controls">
-      <div class="search-wrap">
+      <div class="search-wrap" id="global-search-wrap">
         <span class="search-icon">🔍</span>
-        <input id="dashboard-search" class="search-input" type="search" placeholder="Search ID, city, hazard, status..." oninput="applySearchFilter()" />
+        <input id="dashboard-search" class="search-input" type="search"
+               placeholder="Global search: ID, city, station, voice, alert..."
+               oninput="runGlobalSearch()" onfocus="runGlobalSearch()" />
+        <div class="global-search-results" id="global-search-results"></div>
       </div>
       <button class="btn btn-sm" id="theme-toggle" onclick="toggleTheme()">🌙 Dark Mode</button>
       <button class="btn btn-sm" id="notif-btn" onclick="toggleNotifications()">
@@ -280,6 +361,18 @@
     </section>
 
     <section id="sec-command" class="section active">
+      <div class="hero-banner">
+        <div>
+          <h2>Command Overview &amp; Live Geo-Radar</h2>
+          <p>Monitor active emergencies across Pakistan, verify HITL approvals, and route nearest Rescue 1122 / Hospital / Police units.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" onclick="switchToSection('sec-report')">+ Voice / Report</button>
+          <button class="btn btn-blue btn-sm" onclick="switchToSection('sec-dispatch')">Station Finder</button>
+          <button class="btn btn-sm" onclick="switchToSection('sec-reports')">Full Incident Log</button>
+        </div>
+      </div>
+
       <div class="grid-2">
         <div class="card" style="margin-bottom:0;">
           <div class="card-head">
@@ -293,6 +386,14 @@
               <span><i class="dot" style="background:#64748b"></i>Security</span>
             </div>
           </div>
+          <div class="city-pills" id="city-quick-pills">
+            <button class="city-pill" onclick="focusCity(33.6844,73.0479,'Islamabad')">Islamabad</button>
+            <button class="city-pill" onclick="focusCity(31.5204,74.3587,'Lahore')">Lahore</button>
+            <button class="city-pill" onclick="focusCity(24.8607,67.0011,'Karachi')">Karachi</button>
+            <button class="city-pill" onclick="focusCity(34.0151,71.5249,'Peshawar')">Peshawar</button>
+            <button class="city-pill" onclick="focusCity(30.1575,71.5249,'Multan')">Multan</button>
+            <button class="city-pill" onclick="focusCity(30.1798,66.9750,'Quetta')">Quetta</button>
+          </div>
           <div id="pk-map"></div>
           <p id="map-note" style="font-size:12px; color:var(--muted); margin:8px 0 0;">Click any marker for station routes, or click the map to capture coordinates.</p>
         </div>
@@ -303,6 +404,8 @@
           <div class="feed-item"><b>2. Authenticity:</b> <code>LIKELY_TRUE</code>, <code>NEEDS_REVIEW</code>, <code>LIKELY_FAKE</code>.</div>
           <div class="feed-item"><b>3. Proximity Dispatch:</b> Nearest Fire, Police &amp; Hospital routing.</div>
           <div id="pending-queue" style="margin-top:12px;"></div>
+          <div class="card-head" style="margin-top:16px;"><h3>Recent Dispatch Stream</h3></div>
+          <div id="live-activity-feed"></div>
         </div>
       </div>
     </section>
@@ -480,18 +583,34 @@
       karachi: [24.8607, 67.0011], peshawar: [34.0151, 71.5249], multan: [30.1575, 71.5249],
       quetta: [30.1798, 66.9750], faisalabad: [31.4504, 73.1350], sukkur: [27.7052, 68.8574]
     };
+    const STATION_DIRECTORY = [
+      { name: "Rescue 1122 HQ Lahore", type: "fire", city: "Lahore", lat: 31.5204, lon: 74.3587 },
+      { name: "PIMS Trauma Center", type: "hospital", city: "Islamabad", lat: 33.7069, lon: 73.0551 },
+      { name: "Edhi Control Karachi", type: "ambulance", city: "Karachi", lat: 24.8607, lon: 67.0011 },
+      { name: "Lady Reading Hospital", type: "hospital", city: "Peshawar", lat: 34.0063, lon: 71.5446 },
+      { name: "Nishtar Emergency Multan", type: "hospital", city: "Multan", lat: 30.1811, lon: 71.4847 },
+      { name: "Quetta Civil Rescue", type: "fire", city: "Quetta", lat: 30.1798, lon: 66.9750 }
+    ];
 
     var currentPeriod = "all";
     var incidentStore = new Map();
+    var highlightedIncidentId = null;
     let voiceRecognition = null;
     let voiceCallActive = false;
-    let pkMap = null, markerLayer = null, routeLayer = null;
+    let pkMap = null, markerLayer = null, routeLayer = null, baseTileLayer = null;
 
     function applySavedTheme() {
       const saved = localStorage.getItem("rescuedesk_theme") || "light";
       document.documentElement.setAttribute("data-theme", saved);
       const btn = document.getElementById("theme-toggle");
       if (btn) btn.textContent = saved === "dark" ? "☀️ Slate Light" : "🌙 Dark Mode";
+      if (pkMap && typeof L !== "undefined") {
+        if (baseTileLayer) pkMap.removeLayer(baseTileLayer);
+        const tileUrl = saved === "dark"
+          ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+          : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
+        baseTileLayer = L.tileLayer(tileUrl, { attribution: "&copy; OpenStreetMap &copy; CARTO" }).addTo(pkMap);
+      }
     }
 
     function toggleTheme() {
@@ -501,12 +620,9 @@
       applySavedTheme();
     }
 
-    applySavedTheme();
-
     try {
       if (typeof L !== "undefined" && document.getElementById("pk-map")) {
         pkMap = L.map("pk-map", { minZoom: 4, maxZoom: 14 }).setView([30.3753, 69.3451], 6);
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap" }).addTo(pkMap);
         markerLayer = L.layerGroup().addTo(pkMap);
         routeLayer = L.layerGroup().addTo(pkMap);
         pkMap.on("click", (e) => {
@@ -516,6 +632,92 @@
         });
       }
     } catch (_) {}
+
+    applySavedTheme();
+
+    function switchToSection(sectionId) {
+      document.querySelectorAll("#main-nav .nav-tab").forEach(t => t.classList.toggle("active", t.dataset.section === sectionId));
+      document.querySelectorAll(".section").forEach(s => s.classList.toggle("active", s.id === sectionId));
+      if (sectionId === "sec-command" && pkMap) setTimeout(() => pkMap.invalidateSize(), 120);
+    }
+
+    function focusCity(lat, lon, city) {
+      switchToSection("sec-command");
+      if (pkMap) pkMap.setView([lat, lon], 11);
+      showToast(`Map focused on ${city}`);
+    }
+
+    function runGlobalSearch() {
+      const q = (document.getElementById("dashboard-search")?.value || "").trim().toLowerCase();
+      const box = document.getElementById("global-search-results");
+      if (!box) return;
+      if (!q) { box.style.display = "none"; return; }
+
+      const allIncidents = Array.from(incidentStore.values());
+      const matchedInc = allIncidents.filter(i =>
+        [i.id, i.hazard, i.hazard_type, i.location, i.zone, i.city, i.status, i.unit, i.description]
+          .some(v => String(v || "").toLowerCase().includes(q))
+      ).slice(0, 6);
+
+      const matchedStations = STATION_DIRECTORY.filter(s =>
+        [s.name, s.type, s.city].some(v => v.toLowerCase().includes(q))
+      ).slice(0, 4);
+
+      const voiceText = (document.getElementById("voice-transcript")?.value || "").toLowerCase();
+      const voiceMatch = voiceText.includes(q);
+
+      const notifText = (document.getElementById("notif-list")?.textContent || "").toLowerCase();
+      const notifMatch = notifText.includes(q);
+
+      let html = "";
+      if (matchedInc.length) {
+        html += `<div class="gs-group-title">Incidents (All Pages)</div>` + matchedInc.map(i =>
+          `<button class="gs-item" onclick="jumpToIncident('${i.id}')"><span><b>#${i.id}</b> • ${i.location || i.city || "Pakistan"}</span><span class="gs-tag">${i.status || "ALERT"}</span></button>`
+        ).join("");
+      }
+      if (matchedStations.length) {
+        html += `<div class="gs-group-title">Stations &amp; Units</div>` + matchedStations.map(s =>
+          `<button class="gs-item" onclick="jumpToStation(${s.lat},${s.lon},'${s.type}')"><span><b>${s.name}</b> • ${s.city}</span><span class="gs-tag">${s.type}</span></button>`
+        ).join("");
+      }
+      if (voiceMatch) {
+        html += `<div class="gs-group-title">Voice Transcript</div><button class="gs-item" onclick="switchToSection('sec-report');closeSearchDropdown();"><span>Open Live Voice Agent</span><span class="gs-tag">Voice</span></button>`;
+      }
+      if (notifMatch) {
+        html += `<div class="gs-group-title">Admin Alerts</div><button class="gs-item" onclick="document.getElementById('notif-panel').style.display='block';closeSearchDropdown();"><span>Open Notifications Panel</span><span class="gs-tag">Alerts</span></button>`;
+      }
+      if (!html) {
+        html = `<div style="padding:12px;font-size:12.5px;color:var(--muted);">No matches across incidents, stations, voice, or alerts.</div>`;
+      }
+      box.innerHTML = html;
+      box.style.display = "block";
+    }
+
+    function closeSearchDropdown() {
+      const box = document.getElementById("global-search-results");
+      if (box) box.style.display = "none";
+    }
+
+    function jumpToIncident(id) {
+      closeSearchDropdown();
+      highlightedIncidentId = String(id);
+      switchToSection("sec-reports");
+      renderTableAndMap(Array.from(incidentStore.values()));
+      openDetailsById(id);
+    }
+
+    function jumpToStation(lat, lon, type) {
+      closeSearchDropdown();
+      switchToSection("sec-dispatch");
+      document.getElementById("disp-lat").value = lat;
+      document.getElementById("disp-lon").value = lon;
+      document.getElementById("disp-hazard").value = type === "fire" ? "fire" : "medical";
+      activateStationsManual();
+    }
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#global-search-wrap")) closeSearchDropdown();
+    });
 
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -530,13 +732,12 @@
       const text = String(description || "").trim();
       const lower = text.toLowerCase();
       let score = 0.55;
-      const reasons = [];
-      if (lat >= 23.5 && lat <= 37.2 && lon >= 60.8 && lon <= 77.8) { score += 0.1; reasons.push("Inside Pakistan"); }
-      if (text.length >= 25) { score += 0.1; reasons.push("Detailed report"); }
-      if (/(trapped|bleeding|building|highway|injured|ambulance|پھنسے|خون|عمارت)/.test(lower + " " + text)) { score += 0.12; reasons.push("Actionable cues"); }
-      if (/(prank|joke|fake|test call|مذاق|جھوٹ)/.test(lower + " " + text)) { score -= 0.35; reasons.push("Prank signal"); }
+      if (lat >= 23.5 && lat <= 37.2 && lon >= 60.8 && lon <= 77.8) score += 0.1;
+      if (text.length >= 25) score += 0.1;
+      if (/(trapped|bleeding|building|highway|injured|ambulance|پھنسے|خون|عمارت)/.test(lower + " " + text)) score += 0.12;
+      if (/(prank|joke|fake|test call|مذاق|جھوٹ)/.test(lower + " " + text)) score -= 0.35;
       score = Math.max(0, Math.min(1, Number(score.toFixed(2))));
-      return { score, verdict: score >= 0.75 ? "LIKELY_TRUE" : (score >= 0.45 ? "NEEDS_REVIEW" : "LIKELY_FAKE"), reasons };
+      return { score, verdict: score >= 0.75 ? "LIKELY_TRUE" : (score >= 0.45 ? "NEEDS_REVIEW" : "LIKELY_FAKE") };
     }
 
     function authBadgeHtml(inc) {
@@ -612,7 +813,6 @@
       if (!text) return showToast("Enter or speak emergency text first"), null;
       const hazard = detectHazard(text);
       document.getElementById("rep-hazard").value = hazard;
-
       const cities = {
         islamabad: "Islamabad", "اسلام آباد": "Islamabad", rawalpindi: "Rawalpindi", "راولپنڈی": "Rawalpindi",
         lahore: "Lahore", "لاہور": "Lahore", karachi: "Karachi", "کراچی": "Karachi",
@@ -671,12 +871,9 @@
 
     function defaultUnitForHazard(hazard) {
       const map = {
-        fire: "Rescue 1122 Fire Unit",
-        flood: "NDMA / Rescue Boat Unit",
-        accident: "Emergency Trauma & Rescue",
-        earthquake: "USAR Rescue Team",
-        medical: "1122 ALS Ambulance",
-        security: "Police Rapid Response"
+        fire: "Rescue 1122 Fire Unit", flood: "NDMA / Rescue Boat Unit",
+        accident: "Emergency Trauma & Rescue", earthquake: "USAR Rescue Team",
+        medical: "1122 ALS Ambulance", security: "Police Rapid Response"
       };
       return map[String(hazard || "").toLowerCase()] || "Rescue 1122 Unit";
     }
@@ -710,33 +907,34 @@
       document.getElementById("kpi-rejected").textContent = rejected;
     }
 
-    function renderQueue(items) {
+    function renderQueueAndFeed(items) {
       const q = document.getElementById("pending-queue");
-      if (!q) return;
-      const pending = items.filter(i => String(i.status || "").toUpperCase().includes("PENDING")).slice(0, 6);
-      if (!pending.length) {
-        q.innerHTML = `<div class="feed-item" style="color:var(--muted);">No pending HITL approvals.</div>`;
-        return;
+      const feed = document.getElementById("live-activity-feed");
+      if (q) {
+        const pending = items.filter(i => String(i.status || "").toUpperCase().includes("PENDING")).slice(0, 5);
+        q.innerHTML = pending.length
+          ? pending.map(inc => `
+              <div class="feed-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <div><b>#${inc.id}</b> • ${String(inc.hazard || inc.hazard_type || "ALERT").toUpperCase()}<br><span style="color:var(--muted);">${inc.location || inc.zone || "Pakistan"}</span></div>
+                <div style="display:flex;gap:5px;">
+                  <button class="btn btn-primary btn-sm" data-action="approve" data-id="${inc.id}">Dispatch</button>
+                  <button class="btn btn-danger btn-sm" data-action="reject" data-id="${inc.id}">Reject</button>
+                </div>
+              </div>
+            `).join("")
+          : `<div class="feed-item" style="color:var(--muted);">No pending HITL approvals.</div>`;
       }
-      q.innerHTML = pending.map(inc => `
-        <div class="feed-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <div><b>#${inc.id}</b> • ${String(inc.hazard || inc.hazard_type || "ALERT").toUpperCase()}<br><span style="color:var(--muted);">${inc.location || inc.zone || "Pakistan"}</span></div>
-          <div style="display:flex;gap:5px;">
-            <button class="btn btn-primary btn-sm" data-action="approve" data-id="${inc.id}">Dispatch</button>
-            <button class="btn btn-danger btn-sm" data-action="reject" data-id="${inc.id}">Reject</button>
-          </div>
-        </div>
-      `).join("");
+      if (feed) {
+        feed.innerHTML = items.slice(0, 4).map(inc =>
+          `<div class="feed-item" style="border-left-color:var(--blue);"><b>#${inc.id}</b> ${inc.status} • <span>${inc.unit || "Pending"}</span></div>`
+        ).join("") || `<div class="feed-item" style="color:var(--muted);">No recent activity.</div>`;
+      }
     }
 
     function actionButtonHtml(inc) {
       const st = String(inc.status || "").toUpperCase();
-      if (st === "RESOLVED" || st === "CLOSED") {
-        return `<button class="btn btn-sm" disabled>Resolved</button>`;
-      }
-      if (st === "DISPATCHED") {
-        return `<button class="btn btn-done btn-sm" data-action="resolve" data-id="${inc.id}">Mark Resolved</button>`;
-      }
+      if (st === "RESOLVED" || st === "CLOSED") return `<button class="btn btn-sm" disabled>Resolved</button>`;
+      if (st === "DISPATCHED") return `<button class="btn btn-done btn-sm" data-action="resolve" data-id="${inc.id}">Mark Resolved</button>`;
       return `<button class="btn btn-primary btn-sm" data-action="approve" data-id="${inc.id}">Dispatch</button>`;
     }
 
@@ -745,7 +943,7 @@
       items.forEach(inc => incidentStore.set(String(inc.id), inc));
 
       setKpis(items);
-      renderQueue(items);
+      renderQueueAndFeed(items);
       const tbody = document.getElementById("incidents-tbody");
       document.getElementById("incident-count").textContent = `${items.length} records`;
       if (markerLayer) markerLayer.clearLayers();
@@ -765,6 +963,7 @@
         const coords = inferCoords(inc);
 
         const tr = document.createElement("tr");
+        if (highlightedIncidentId && String(inc.id) === highlightedIncidentId) tr.classList.add("row-highlight");
         tr.innerHTML = `
           <td><b>#${inc.id ?? "-"}</b></td>
           <td><span class="badge" style="background:${color}">${hazard}</span></td>
@@ -783,7 +982,8 @@
 
         if (coords && markerLayer) {
           plotted++;
-          const m = L.circleMarker(coords, { radius: 9, color, fillColor: color, fillOpacity: 0.88, weight: 2 })
+          const isCrit = String(inc.severity || "").toUpperCase() === "CRITICAL";
+          const m = L.circleMarker(coords, { radius: isCrit ? 11 : 9, color, fillColor: color, fillOpacity: 0.88, weight: isCrit ? 3 : 2 })
             .bindPopup(`<b>${hazard.toUpperCase()} #${inc.id}</b><br>${loc}<br>${inc.status}`)
             .addTo(markerLayer);
           m.on("click", () => drawRoutesOnMap(hazard, coords[0], coords[1]));
@@ -844,21 +1044,11 @@
     }
 
     async function previewNearbyFromForm() {
-      await renderNearbyToElement(
-        document.getElementById("rep-hazard").value,
-        document.getElementById("rep-lat").value,
-        document.getElementById("rep-lon").value,
-        "report-result"
-      );
+      await renderNearbyToElement(document.getElementById("rep-hazard").value, document.getElementById("rep-lat").value, document.getElementById("rep-lon").value, "report-result");
     }
 
     async function activateStationsManual() {
-      await renderNearbyToElement(
-        document.getElementById("disp-hazard").value,
-        document.getElementById("disp-lat").value,
-        document.getElementById("disp-lon").value,
-        "dispatch-stations-output"
-      );
+      await renderNearbyToElement(document.getElementById("disp-hazard").value, document.getElementById("disp-lat").value, document.getElementById("disp-lon").value, "dispatch-stations-output");
     }
 
     async function renderNearbyToElement(hazard, lat, lon, targetId) {
@@ -880,25 +1070,17 @@
     async function decideIncident(id, action) {
       const inc = incidentStore.get(String(id));
       const decision = action === "approve" ? "DISPATCH" : (action === "resolve" ? "RESOLVE" : "REJECT");
-      if (typeof decide === "function") {
-        await decide(id, decision);
-      }
+      if (typeof decide === "function") await decide(id, decision);
       if (inc) {
         if (action === "approve") {
           inc.status = "DISPATCHED";
           inc.unit = inc.unit && inc.unit !== "Awaiting Dispatch" ? inc.unit : defaultUnitForHazard(inc.hazard || inc.hazard_type);
-        } else if (action === "resolve") {
-          inc.status = "RESOLVED";
-        } else {
-          inc.status = "REJECTED";
-        }
+        } else if (action === "resolve") inc.status = "RESOLVED";
+        else inc.status = "REJECTED";
       }
       if (Array.isArray(window.lastIncidents)) {
         const target = window.lastIncidents.find(x => String(x.id) === String(id));
-        if (target && inc) {
-          target.status = inc.status;
-          target.unit = inc.unit;
-        }
+        if (target && inc) { target.status = inc.status; target.unit = inc.unit; }
         renderTableAndMap(window.lastIncidents);
       }
       showToast(`Incident #${id} → ${inc ? inc.status : decision}`);
@@ -948,14 +1130,7 @@
       }
 
       const tab = e.target.closest("#main-nav .nav-tab");
-      if (tab) {
-        document.querySelectorAll("#main-nav .nav-tab").forEach(t => t.classList.remove("active"));
-        document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
-        tab.classList.add("active");
-        document.getElementById(tab.dataset.section)?.classList.add("active");
-        if (tab.dataset.section === "sec-command" && pkMap) setTimeout(() => pkMap.invalidateSize(), 120);
-        return;
-      }
+      if (tab) return switchToSection(tab.dataset.section);
 
       const pBtn = e.target.closest("#report-tabs button");
       if (pBtn) {
