@@ -1,9 +1,21 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RescueDesk AI — Operator &amp; Reporter Console</title>
+  <script>
+    // Synchronous theme & legacy key cleanup BEFORE first paint (prevents 2-page/theme flash)
+    (function () {
+      try {
+        localStorage.removeItem("rd_session");
+        localStorage.removeItem("operator_session");
+        var saved = localStorage.getItem("rescuedesk_theme");
+        var theme = (saved === "light" || saved === "dark") ? saved : "dark";
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (_) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -25,9 +37,9 @@
     :root { --teal: #0f766e; --blue: #0284c7; --rose: #e11d48; --amber: #d97706; --radius: 16px; }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; min-height: 100%; }
-    body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); transition: background 0.2s ease, color 0.2s ease; }
+    body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
 
-    /* Interactive Split Sign-In Screen */
+    /* Single Operator & Reporter Sign-In Screen */
     .auth-shell { min-height: 100vh; display: grid; grid-template-columns: 1.08fr 0.92fr; background: var(--surface); }
     @media (max-width: 900px) { .auth-shell { grid-template-columns: 1fr; } }
     .auth-left {
@@ -50,12 +62,7 @@
     .auth-card h2 { margin: 0 0 6px; font-size: 25px; font-weight: 700; }
     .auth-sub { margin: 0 0 18px; font-size: 13.5px; color: var(--muted); }
     .role-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
-    .role-btn {
-      padding: 10px 12px; border-radius: 11px; border: 1px solid var(--border);
-      background: var(--surface-soft); color: var(--text); font-size: 12.5px; font-weight: 600;
-      cursor: pointer; transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
-    }
-    .role-btn:hover { transform: translateY(-1px); border-color: var(--border-strong); }
+    .role-btn { padding: 10px 12px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-soft); color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer; }
     .role-btn.active { border-color: var(--teal); background: var(--accent-soft); color: var(--accent); }
     .auth-mode-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 12.5px; color: var(--muted); }
     .link-btn { border: none; background: transparent; color: var(--accent); font-weight: 700; cursor: pointer; padding: 0; }
@@ -63,16 +70,8 @@
     .field label { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
     .pass-wrap { position: relative; }
     .pass-toggle { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; }
-    .auth-submit {
-      width: 100%; padding: 12px 16px; border-radius: 11px; border: none;
-      background: #0f766e; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 4px;
-      transition: transform 0.14s ease, filter 0.14s ease;
-    }
-    .auth-submit:hover { transform: translateY(-1px); filter: brightness(1.06); }
-    .demo-box {
-      margin-top: 16px; padding: 13px 14px; border-radius: 12px;
-      border: 1px solid var(--border); background: var(--surface-soft); font-size: 12px; color: var(--muted); line-height: 1.6;
-    }
+    .auth-submit { width: 100%; padding: 12px 16px; border-radius: 11px; border: none; background: #0f766e; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 4px; }
+    .demo-box { margin-top: 16px; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-soft); font-size: 12px; color: var(--muted); line-height: 1.6; }
     .demo-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 
     /* Workspace */
@@ -180,7 +179,7 @@
 </head>
 <body>
 
-  <!-- INTERACTIVE OPERATOR & REPORTER SIGN-IN SCREEN -->
+  <!-- SINGLE OPERATOR & REPORTER SIGN-IN SCREEN -->
   <div class="auth-shell" id="auth-shell">
     <div class="auth-left">
       <div>
@@ -274,7 +273,7 @@
           <button class="dots-btn" type="button" onclick="toggleDotsMenu()" title="More options">⋮</button>
           <div class="dots-dropdown" id="dots-dropdown">
             <button class="menu-item operator-only" type="button" onclick="switchToSection('sec-users');closeDotsMenu();">👤 Create Users</button>
-            <button class="menu-item" type="button" onclick="toggleTheme();closeDotsMenu();" id="theme-menu-item">🌙 Dark Mode</button>
+            <button class="menu-item" type="button" onclick="toggleTheme();closeDotsMenu();" id="theme-menu-item">☀️ Light Mode</button>
             <button class="menu-item operator-only" type="button" onclick="exportCSV();closeDotsMenu();">⬇ Export CSV</button>
             <button class="menu-item" type="button" onclick="syncFromStore();closeDotsMenu();">🔄 Sync / Snapshot</button>
             <div class="menu-divider"></div>
@@ -511,9 +510,6 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    localStorage.removeItem("rd_session");
-    localStorage.removeItem("operator_session");
-
     const STORE_INCIDENTS = "rd_incidents_v4";
     const STORE_USERS = "rd_users_v4";
     const STORE_FEEDBACK = "rd_feedback_v4";
@@ -613,15 +609,20 @@
     }
 
     function applySavedTheme() {
-      const saved = localStorage.getItem("rescuedesk_theme") || "light";
-      document.documentElement.setAttribute("data-theme", saved);
+      const saved = localStorage.getItem("rescuedesk_theme");
+      const current = (saved === "light" || saved === "dark") ? saved : "dark";
+      document.documentElement.setAttribute("data-theme", current);
       const item = document.getElementById("theme-menu-item");
-      if (item) item.textContent = saved === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode";
+      if (item) item.textContent = current === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode";
       const mapEl = document.getElementById("pk-map");
-      if (mapEl) mapEl.style.filter = saved === "dark" ? "invert(0.88) hue-rotate(180deg) saturate(0.85) brightness(0.95)" : "none";
+      if (mapEl) mapEl.style.filter = current === "dark" ? "invert(0.88) hue-rotate(180deg) saturate(0.85) brightness(0.95)" : "none";
     }
 
-    function toggleTheme() { localStorage.setItem("rescuedesk_theme", (localStorage.getItem("rescuedesk_theme") || "light") === "dark" ? "light" : "dark"); applySavedTheme(); }
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute("data-theme") || "dark";
+      localStorage.setItem("rescuedesk_theme", current === "dark" ? "light" : "dark");
+      applySavedTheme();
+    }
 
     function bootPortal() {
       document.getElementById("auth-shell").style.display = "none";
@@ -862,6 +863,7 @@
       const act = e.target.closest("[data-action]"); if (act) { const { action, id } = act.dataset; return action === "details" ? openDetails(id) : decideIncident(id, action); }
     });
 
+    applySavedTheme();
     const saved = JSON.parse(localStorage.getItem("rd_session_v4") || "null");
     if (saved) { currentUser = saved; bootPortal(); }
   </script>
