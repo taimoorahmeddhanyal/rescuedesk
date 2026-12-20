@@ -178,17 +178,17 @@ function applySearchFilter() {
 }
 
 async function loadNotifications() {
+  const list = document.getElementById("notif-list");
   try {
     const res = await fetch("/api/v1/notifications", { cache: "no-store" });
-    if (!res.ok) return;
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     setText("notif-count", data.unread_count ?? 0);
 
-    const list = document.getElementById("notif-list");
     if (!list) return;
     const items = data.items || [];
     if (!items.length) {
-      list.innerHTML = `<div style="color:var(--muted);">No notifications yet.</div>`;
+      list.innerHTML = `<div style="color:var(--muted);">No new alerts yet. Submit an emergency to trigger an alert.</div>`;
       return;
     }
     list.innerHTML = items.map(n => `
@@ -197,14 +197,20 @@ async function loadNotifications() {
         ${n.message}
       </div>
     `).join("");
-  } catch (_) {}
+  } catch (_) {
+    if (list) list.innerHTML = `<div style="color:var(--muted);">No alerts loaded right now.</div>`;
+  }
 }
 
 function toggleNotifications() {
   const p = document.getElementById("notif-panel");
   if (!p) return;
-  p.style.display = p.style.display === "none" ? "block" : "none";
-  if (p.style.display === "block") loadNotifications();
+  const isHidden = window.getComputedStyle(p).display === "none";
+  p.style.display = isHidden ? "block" : "none";
+  if (isHidden) {
+    loadNotifications();
+    p.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
 }
 
 async function markAllNotifsRead() {

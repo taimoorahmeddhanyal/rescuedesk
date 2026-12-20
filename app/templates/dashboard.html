@@ -366,6 +366,17 @@
   </nav>
 
   <div class="container">
+    <div id="notif-panel" class="panel" style="display:none; border-left:4px solid var(--red); margin-bottom:14px;">
+      <div class="panel-header">
+        <h3>Admin Emergency Notifications</h3>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-sm" onclick="markAllNotifsRead()">Mark All Read</button>
+          <button class="btn btn-sm" onclick="toggleNotifications()">Close</button>
+        </div>
+      </div>
+      <div id="notif-list" style="font-size:13px; color:var(--slate);">Loading notifications...</div>
+    </div>
+
     <div class="toolbar">
       <div class="report-tabs" id="report-tabs">
         <button data-period="all" class="active">All Time</button>
@@ -395,14 +406,6 @@
     </div>
 
     <section id="sec-command" class="section active">
-      <div id="notif-panel" class="panel" style="display:none; border-left:4px solid var(--red);">
-        <div class="panel-header">
-          <h3>Admin Emergency Notifications</h3>
-          <button class="btn btn-sm" onclick="markAllNotifsRead()">Mark All Read</button>
-        </div>
-        <div id="notif-list" style="font-size:13px; color:var(--slate);">No new notifications.</div>
-      </div>
-
       <div class="grid-2">
         <div class="panel" style="margin-bottom:0;">
           <div class="panel-header">
