@@ -604,12 +604,27 @@
       document.documentElement.setAttribute("data-theme", saved);
       const btn = document.getElementById("theme-toggle");
       if (btn) btn.textContent = saved === "dark" ? "☀️ Slate Light" : "🌙 Dark Mode";
-      if (pkMap && typeof L !== "undefined") {
-        if (baseTileLayer) pkMap.removeLayer(baseTileLayer);
-        const tileUrl = saved === "dark"
-          ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-          : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-        baseTileLayer = L.tileLayer(tileUrl, { attribution: "&copy; OpenStreetMap &copy; CARTO" }).addTo(pkMap);
+
+      const mapEl = document.getElementById("pk-map");
+      if (mapEl) {
+        mapEl.style.filter = saved === "dark"
+          ? "invert(0.92) hue-rotate(180deg) brightness(0.92) contrast(0.95)"
+          : "none";
+      }
+
+      if (pkMap && typeof L !== "undefined" && !baseTileLayer) {
+        baseTileLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: "&copy; OpenStreetMap contributors"
+        });
+        baseTileLayer.on("tileerror", () => {
+          const note = document.getElementById("map-note");
+          if (note && !note.dataset.warned) {
+            note.dataset.warned = "1";
+            note.textContent += " • Some map tiles failed to load; markers remain active.";
+          }
+        });
+        baseTileLayer.addTo(pkMap);
       }
     }
 
