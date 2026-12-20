@@ -3,389 +3,453 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RescueDesk v4 — Unified Agentic Emergency Command</title>
+  <title>RescueDesk v4 — Command Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
-      --navy: #0f172a;
-      --slate: #334155;
-      --muted: #64748b;
-      --bg: #f1f5f9;
-      --card: #ffffff;
-      --border: #e2e8f0;
-      --teal: #0d9488;
-      --teal-dark: #0f766e;
-      --blue: #0284c7;
-      --red: #dc2626;
-      --orange: #ea580c;
-      --amber: #b45309;
-      --purple: #7c3aed;
-      --pink: #db2777;
+      --bg: #070b14;
+      --bg-elev: #0d1424;
+      --surface: rgba(17, 25, 44, 0.78);
+      --surface-solid: #11192c;
+      --surface-hover: #17223b;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(45, 212, 191, 0.45);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --teal: #14b8a6;
+      --teal-glow: rgba(20, 184, 166, 0.25);
+      --blue: #38bdf8;
+      --red: #f43f5e;
+      --orange: #fb923c;
+      --amber: #fbbf24;
+      --purple: #a78bfa;
+      --pink: #f472b6;
+      --radius: 16px;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
     }
 
     * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
     body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--navy);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 12% 8%, rgba(20, 184, 166, 0.16), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.14), transparent 38%),
+        radial-gradient(circle at 50% 100%, rgba(167, 139, 250, 0.10), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
     }
 
-    header {
-      background: var(--navy);
-      color: #fff;
+    /* Top Command Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 1200;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: rgba(9, 14, 26, 0.84);
+      border-bottom: 1px solid var(--border);
       padding: 14px 24px;
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
+      gap: 14px;
       flex-wrap: wrap;
-      gap: 12px;
-      border-bottom: 3px solid var(--teal);
     }
-    header h1 { margin: 0; font-size: 20px; }
-    header .subtitle { font-size: 12px; color: #94a3b8; }
-    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .header-search {
-      width: 260px;
-      padding: 8px 12px;
-      border-radius: 7px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #fff;
-      font-size: 13px;
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--teal), var(--blue));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #041016;
+      box-shadow: 0 0 24px var(--teal-glow);
     }
-    .header-search::placeholder { color: #94a3b8; }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
 
-    .nav-tabs {
-      background: #fff;
-      border-bottom: 1px solid var(--border);
-      padding: 0 24px;
-      display: flex;
+    .topbar-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .search-wrap { position: relative; }
+    .search-input {
+      width: 265px;
+      padding: 9px 14px 9px 36px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s, width 0.2s;
+    }
+    .search-input:focus {
+      width: 300px;
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px var(--teal-glow);
+    }
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    /* Buttons */
+    .btn {
+      border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.72);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
       gap: 6px;
+      transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+    .btn:hover { background: var(--surface-hover); border-color: rgba(148, 163, 184, 0.35); transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn-primary {
+      background: linear-gradient(135deg, #0d9488, #14b8a6);
+      border-color: transparent;
+      color: #031515;
+      font-weight: 700;
+      box-shadow: 0 8px 20px rgba(20, 184, 166, 0.25);
+    }
+    .btn-amber { background: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
+    .btn-blue { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+    .btn-danger { background: rgba(244, 63, 94, 0.16); border-color: rgba(244, 63, 94, 0.45); color: #fecdd3; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+    .pill-count {
+      background: var(--red);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+
+    /* Segmented Navigation */
+    .nav-strip {
+      max-width: 1400px;
+      margin: 16px auto 0;
+      padding: 0 22px;
+      display: flex;
+      gap: 8px;
       flex-wrap: wrap;
     }
     .nav-tab {
-      border: none;
-      background: transparent;
-      padding: 12px 16px;
-      font-weight: 700;
-      font-size: 13px;
-      color: var(--slate);
-      cursor: pointer;
-      border-bottom: 3px solid transparent;
-    }
-    .nav-tab.active {
-      color: var(--teal-dark);
-      border-bottom-color: var(--teal);
-    }
-
-    .container { max-width: 1360px; margin: 0 auto; padding: 20px; }
-    .section { display: none; }
-    .section.active { display: block; }
-
-    .btn {
-      padding: 8px 14px;
-      border-radius: 7px;
       border: 1px solid var(--border);
-      background: #fff;
-      color: var(--navy);
-      font-weight: 600;
+      background: rgba(17, 25, 44, 0.55);
+      color: var(--muted);
+      padding: 10px 18px;
+      border-radius: 999px;
       font-size: 13px;
+      font-weight: 700;
       cursor: pointer;
+      transition: all 0.2s ease;
     }
-    .btn:hover { background: #f8fafc; }
-    .btn-primary { background: var(--teal); color: #fff; border-color: var(--teal); }
-    .btn-primary:hover { background: var(--teal-dark); }
-    .btn-danger { background: var(--red); color: #fff; border-color: var(--red); }
-    .btn-blue { background: var(--blue); color: #fff; border-color: var(--blue); }
-    .btn-amber { background: var(--amber); color: #fff; border-color: var(--amber); }
-    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .nav-tab:hover { color: var(--text); border-color: rgba(148, 163, 184, 0.35); }
+    .nav-tab.active {
+      color: #031515;
+      background: linear-gradient(135deg, #2dd4bf, #38bdf8);
+      border-color: transparent;
+      box-shadow: 0 8px 24px rgba(20, 184, 166, 0.28);
+    }
+
+    /* Layout */
+    .container { max-width: 1400px; margin: 0 auto; padding: 18px 22px 44px; }
+    .section { display: none; animation: fadeIn 0.22s ease; }
+    .section.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
     .toolbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
       gap: 12px;
+      flex-wrap: wrap;
       margin-bottom: 16px;
     }
-    .report-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-    .report-tabs button {
-      padding: 7px 14px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      background: #fff;
-      color: var(--slate);
+    .seg-group {
+      display: inline-flex;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .seg-group button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 13px;
+      border-radius: 9px;
+      font-size: 12.5px;
       font-weight: 600;
-      font-size: 13px;
       cursor: pointer;
     }
-    .report-tabs button.active {
-      background: var(--teal);
-      color: #fff;
-      border-color: var(--teal);
-    }
+    .seg-group button.active { background: rgba(20, 184, 166, 0.22); color: #5eead4; }
 
+    /* KPI Bento */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
       gap: 12px;
       margin-bottom: 18px;
     }
     .kpi-card {
-      background: var(--card);
+      background: var(--surface);
+      backdrop-filter: blur(12px);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 15px;
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.18s ease, border-color 0.18s ease;
     }
-    .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
-    .kpi-val { font-size: 28px; font-weight: 800; margin-top: 6px; }
+    .kpi-card:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+    .kpi-card::after {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      background: var(--accent, var(--teal));
+      opacity: 0.85;
+    }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+    .kpi-val { font-size: 30px; font-weight: 800; margin-top: 6px; letter-spacing: -0.03em; }
 
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1.55fr 1fr;
-      gap: 16px;
-      margin-bottom: 18px;
-    }
-    @media (max-width: 980px) {
-      .grid-2 { grid-template-columns: 1fr; }
-    }
-
-    .panel {
-      background: var(--card);
+    /* Cards & Grids */
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(12px);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
+      border-radius: var(--radius);
+      padding: 18px;
       margin-bottom: 18px;
+      box-shadow: var(--shadow);
     }
-    .panel-header {
+    .card-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
       gap: 10px;
-      margin-bottom: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
     }
-    .panel-header h2, .panel-header h3 { margin: 0; font-size: 16px; }
+    .card-head h2, .card-head h3 { margin: 0; font-size: 16px; font-weight: 700; }
 
-    .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--slate); }
-    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
-    .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .grid-2 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; }
+    @media (max-width: 1020px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
 
     #pk-map {
-      height: 420px;
+      height: 440px;
       width: 100%;
-      border-radius: 8px;
-      border: 1px solid #cbd5e1;
-      z-index: 1;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
     }
 
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 12px;
-    }
-    label { display: block; font-size: 12px; font-weight: 700; color: var(--slate); margin-bottom: 4px; }
+    /* Forms */
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
     input, select, textarea {
       width: 100%;
-      padding: 9px 11px;
-      border: 1px solid #cbd5e1;
-      border-radius: 7px;
-      font-size: 13px;
-      background: #fff;
-      color: var(--navy);
-    }
-    textarea { min-height: 82px; resize: vertical; }
-
-    .agent-box {
+      padding: 10px 12px;
+      border-radius: 10px;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px;
-      background: #f8fafc;
+      background: rgba(9, 14, 26, 0.85);
+      color: var(--text);
       font-size: 13px;
-      line-height: 1.55;
+      outline: none;
     }
-    .agent-reply-log {
-      margin-top: 10px;
-      max-height: 210px;
+    input:focus, select:focus, textarea:focus { border-color: var(--teal); box-shadow: 0 0 0 3px var(--teal-glow); }
+    textarea { min-height: 86px; resize: vertical; }
+
+    /* Agent & Feed */
+    .feed-item {
+      background: rgba(9, 14, 26, 0.72);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--teal);
+      border-radius: 12px;
+      padding: 11px 13px;
+      margin-bottom: 9px;
+      font-size: 13px;
+    }
+    .chat-log {
+      margin-top: 12px;
+      max-height: 220px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
-    .msg-caller {
-      background: #e2e8f0;
-      padding: 8px 11px;
-      border-radius: 8px;
-      font-size: 13px;
+    .bubble-caller {
       align-self: flex-start;
-      max-width: 92%;
-    }
-    .msg-agent {
-      background: #ccfbf1;
-      border: 1px solid #5eead4;
-      padding: 8px 11px;
-      border-radius: 8px;
+      max-width: 88%;
+      background: rgba(51, 65, 85, 0.65);
+      padding: 9px 13px;
+      border-radius: 12px 12px 12px 4px;
       font-size: 13px;
-      align-self: flex-end;
-      max-width: 92%;
     }
-    .agent-step {
-      padding: 8px 10px;
-      border-left: 3px solid var(--teal);
-      background: #fff;
-      border-radius: 0 6px 6px 0;
+    .bubble-agent {
+      align-self: flex-end;
+      max-width: 88%;
+      background: rgba(20, 184, 166, 0.18);
+      border: 1px solid rgba(45, 212, 191, 0.4);
+      padding: 9px 13px;
+      border-radius: 12px 12px 4px 12px;
+      font-size: 13px;
+    }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 11px 13px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: rgba(15, 23, 42, 0.95); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+    tr:hover td { background: rgba(30, 41, 59, 0.45); }
+
+    .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff; text-transform: uppercase; }
+    .auth-pill { padding: 3px 8px; border-radius: 7px; font-size: 11px; font-weight: 700; }
+    .auth-true { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .auth-review { background: rgba(251, 191, 36, 0.18); color: #fde047; }
+    .auth-fake { background: rgba(244, 63, 94, 0.18); color: #fda4af; }
+    .status-pill { padding: 3px 9px; border-radius: 7px; font-size: 11px; font-weight: 700; background: rgba(148, 163, 184, 0.18); color: #e2e8f0; }
+
+    .nearby-list { list-style: none; padding: 0; margin: 10px 0 0; }
+    .nearby-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(9, 14, 26, 0.65);
       margin-bottom: 8px;
       font-size: 13px;
     }
 
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td {
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-      white-space: nowrap;
-    }
-    th { background: var(--navy); color: #fff; font-size: 11px; text-transform: uppercase; }
-    .badge {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      color: #fff;
-      text-transform: uppercase;
-    }
-    .auth-badge {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 700;
-    }
-    .auth-true { background: #dcfce7; color: #166534; }
-    .auth-review { background: #fef3c7; color: #92400e; }
-    .auth-fake { background: #fee2e2; color: #991b1b; }
-    .status-pill {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 700;
-      background: #e2e8f0;
-    }
-
-    .detail-modal {
+    /* Modal & Toast */
+    .modal-backdrop {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.58);
+      z-index: 9999;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(6px);
       align-items: center;
       justify-content: center;
-      z-index: 9999;
       padding: 16px;
     }
-    .detail-box {
-      background: #fff;
-      border-radius: 12px;
-      padding: 22px;
+    .modal-card {
       width: 100%;
       max-width: 640px;
       max-height: 90vh;
       overflow-y: auto;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: var(--shadow);
     }
     .detail-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, 1fr);
       gap: 10px;
-      font-size: 13px;
-      margin-bottom: 14px;
-      background: #f8fafc;
+      background: rgba(9, 14, 26, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 12px;
       padding: 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-    }
-    .nearby-list { list-style: none; padding: 0; margin: 8px 0 0 0; }
-    .nearby-list li {
-      padding: 8px 10px;
-      margin-bottom: 6px;
-      border: 1px solid var(--border);
-      border-radius: 7px;
       font-size: 13px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: #fff;
+      margin-bottom: 12px;
     }
     .toast {
       position: fixed;
-      right: 20px;
-      bottom: 20px;
-      background: var(--navy);
-      color: #fff;
-      padding: 11px 16px;
-      border-radius: 8px;
-      border-left: 4px solid var(--teal);
-      font-size: 13px;
-      display: none;
+      right: 22px;
+      bottom: 22px;
       z-index: 10000;
+      display: none;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid var(--teal);
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 13px;
+      box-shadow: var(--shadow);
     }
   </style>
 </head>
 <body>
 
-  <header>
-    <div>
-      <h1>RescueDesk v4 — Unified Agentic Emergency Command</h1>
-      <div class="subtitle">Voice Agent (Urdu/English) • Authenticity Check (True/Fake) • Pakistan Map &amp; Route Lines • Daily/Weekly/Monthly Reports</div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">RD</div>
+      <div>
+        <h1>RescueDesk v4 Studio</h1>
+        <p>Agentic Emergency Command • Urdu/English Voice • Live Geo-Dispatch</p>
+      </div>
     </div>
-    <div class="header-actions">
-      <input
-        id="dashboard-search"
-        class="header-search"
-        type="search"
-        placeholder="Search ID, city, hazard, status..."
-        oninput="applySearchFilter()"
-      />
+    <div class="topbar-controls">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input id="dashboard-search" class="search-input" type="search" placeholder="Search ID, city, hazard, status..." oninput="applySearchFilter()" />
+      </div>
       <button class="btn btn-sm" id="notif-btn" onclick="toggleNotifications()">
-        🔔 Alerts (<span id="notif-count">0</span>)
+        🔔 Alerts <span class="pill-count" id="notif-count">0</span>
       </button>
-      <button class="btn btn-amber" onclick="loadDemoData()">Load Demo Data (Pakistan)</button>
-      <button class="btn" onclick="exportCSV()">Export CSV</button>
-      <button class="btn btn-primary" onclick="refreshAll()">Refresh All</button>
+      <button class="btn btn-amber btn-sm" onclick="loadDemoData()">Load Demo</button>
+      <button class="btn btn-sm" onclick="exportCSV()">Export CSV</button>
+      <button class="btn btn-primary btn-sm" onclick="refreshAll()">Sync</button>
     </div>
   </header>
 
-  <nav class="nav-tabs" id="main-nav">
+  <nav class="nav-strip" id="main-nav">
     <button class="nav-tab active" data-section="sec-command">Command &amp; Map</button>
-    <button class="nav-tab" data-section="sec-report">Report Emergency &amp; Voice Agent</button>
+    <button class="nav-tab" data-section="sec-report">Voice &amp; Report</button>
     <button class="nav-tab" data-section="sec-dispatch">Dispatch &amp; Stations</button>
     <button class="nav-tab" data-section="sec-reports">Reports &amp; Logs</button>
   </nav>
 
-  <div class="container">
-    <div id="notif-panel" class="panel" style="display:none; border-left:4px solid var(--red); margin-bottom:14px;">
-      <div class="panel-header">
+  <main class="container">
+    <!-- Global Alerts Drawer -->
+    <div id="notif-panel" class="card" style="display:none; border-color: rgba(244,63,94,0.5);">
+      <div class="card-head">
         <h3>Admin Emergency Notifications</h3>
-        <div style="display:flex; gap:6px;">
+        <div style="display:flex; gap:8px;">
           <button class="btn btn-sm" onclick="markAllNotifsRead()">Mark All Read</button>
           <button class="btn btn-sm" onclick="toggleNotifications()">Close</button>
         </div>
       </div>
-      <div id="notif-list" style="font-size:13px; color:var(--slate);">Loading notifications...</div>
+      <div id="notif-list" style="font-size:13px; color:var(--muted);">Loading notifications...</div>
     </div>
 
     <div class="toolbar">
-      <div class="report-tabs" id="report-tabs">
+      <div class="seg-group" id="report-tabs">
         <button data-period="all" class="active">All Time</button>
-        <button data-period="daily">Daily Report</button>
-        <button data-period="weekly">Weekly Report</button>
-        <button data-period="monthly">Monthly Report</button>
+        <button data-period="daily">Daily</button>
+        <button data-period="weekly">Weekly</button>
+        <button data-period="monthly">Monthly</button>
       </div>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <label for="status-filter" style="margin:0;">Status:</label>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <label for="status-filter" style="margin:0;">Status</label>
         <select id="status-filter" style="width:auto;" onchange="refreshAll()">
           <option value="ALL">All</option>
           <option value="PENDING_APPROVAL">Pending Approval</option>
@@ -396,104 +460,95 @@
       </div>
     </div>
 
-    <div class="kpi-grid">
-      <div class="kpi-card"><div class="kpi-label">Total Emergencies</div><div class="kpi-val" id="kpi-total">0</div></div>
-      <div class="kpi-card"><div class="kpi-label">Active Emergencies</div><div class="kpi-val" id="kpi-active" style="color:var(--orange)">0</div></div>
-      <div class="kpi-card"><div class="kpi-label">Resolved Emergencies</div><div class="kpi-val" id="kpi-resolved" style="color:var(--teal)">0</div></div>
-      <div class="kpi-card"><div class="kpi-label">Pending Approval</div><div class="kpi-val" id="kpi-pending" style="color:var(--amber)">0</div></div>
-      <div class="kpi-card"><div class="kpi-label">Dispatched</div><div class="kpi-val" id="kpi-dispatched" style="color:var(--blue)">0</div></div>
-      <div class="kpi-card"><div class="kpi-label">Rejected</div><div class="kpi-val" id="kpi-rejected" style="color:var(--red)">0</div></div>
-    </div>
+    <section class="kpi-grid">
+      <div class="kpi-card" style="--accent: var(--teal);"><div class="kpi-label">Total</div><div class="kpi-val" id="kpi-total">0</div></div>
+      <div class="kpi-card" style="--accent: var(--orange);"><div class="kpi-label">Active</div><div class="kpi-val" id="kpi-active" style="color:var(--orange)">0</div></div>
+      <div class="kpi-card" style="--accent: #2dd4bf;"><div class="kpi-label">Resolved</div><div class="kpi-val" id="kpi-resolved" style="color:#2dd4bf">0</div></div>
+      <div class="kpi-card" style="--accent: var(--amber);"><div class="kpi-label">Pending HITL</div><div class="kpi-val" id="kpi-pending" style="color:var(--amber)">0</div></div>
+      <div class="kpi-card" style="--accent: var(--blue);"><div class="kpi-label">Dispatched</div><div class="kpi-val" id="kpi-dispatched" style="color:var(--blue)">0</div></div>
+      <div class="kpi-card" style="--accent: var(--red);"><div class="kpi-label">Rejected</div><div class="kpi-val" id="kpi-rejected" style="color:var(--red)">0</div></div>
+    </section>
 
+    <!-- Command & Map -->
     <section id="sec-command" class="section active">
       <div class="grid-2">
-        <div class="panel" style="margin-bottom:0;">
-          <div class="panel-header">
-            <h2>Pakistan Incident Map, Colored Markers &amp; Station Routes</h2>
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-head">
+            <h2>Pakistan Geo-Command Map</h2>
             <div class="legend">
-              <span class="legend-item"><span class="dot" style="background:#0284c7"></span>Flood</span>
-              <span class="legend-item"><span class="dot" style="background:#dc2626"></span>Fire</span>
-              <span class="legend-item"><span class="dot" style="background:#ea580c"></span>Accident</span>
-              <span class="legend-item"><span class="dot" style="background:#7c3aed"></span>Earthquake</span>
-              <span class="legend-item"><span class="dot" style="background:#db2777"></span>Medical</span>
-              <span class="legend-item"><span class="dot" style="background:#1e293b"></span>Security</span>
+              <span><i class="dot" style="background:#0284c7"></i>Flood</span>
+              <span><i class="dot" style="background:#dc2626"></i>Fire</span>
+              <span><i class="dot" style="background:#ea580c"></i>Accident</span>
+              <span><i class="dot" style="background:#7c3aed"></i>Quake</span>
+              <span><i class="dot" style="background:#db2777"></i>Medical</span>
+              <span><i class="dot" style="background:#64748b"></i>Security</span>
             </div>
           </div>
           <div id="pk-map"></div>
-          <div style="font-size:12px; color:var(--muted); margin-top:6px;" id="map-note">Pakistan view initialized. Click any marker or click map to capture coordinates.</div>
+          <p id="map-note" style="font-size:12px; color:var(--muted); margin:8px 0 0;">Click any marker for station routes, or click the map to capture coordinates.</p>
         </div>
 
-        <div class="panel" style="margin-bottom:0;">
-          <div class="panel-header">
-            <h3>AI Triage Agent &amp; HITL Approval Queue</h3>
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-head">
+            <h3>HITL Approval Queue</h3>
           </div>
-          <div class="agent-box">
-            <div class="agent-step"><b>1. Voice / Call Intake:</b> Captures Urdu &amp; English speech with auto-reply.</div>
-            <div class="agent-step"><b>2. Authenticity Check:</b> Scores <code>LIKELY_TRUE</code>, <code>NEEDS_REVIEW</code>, or <code>LIKELY_FAKE</code>.</div>
-            <div class="agent-step"><b>3. Proximity Dispatch:</b> Activates nearest Fire, Police, and Hospital units with route lines.</div>
-            <div class="agent-step"><b>4. Human-in-the-Loop Gate:</b> Final Dispatch / Reject stays under operator control.</div>
-          </div>
+          <div class="feed-item"><b>1. Voice Intake:</b> Urdu &amp; English transcripts with TTS reply.</div>
+          <div class="feed-item"><b>2. Authenticity:</b> <code>LIKELY_TRUE</code>, <code>NEEDS_REVIEW</code>, <code>LIKELY_FAKE</code>.</div>
+          <div class="feed-item"><b>3. Proximity Dispatch:</b> Nearest Fire, Police &amp; Hospital routing.</div>
           <div id="pending-queue" style="margin-top:12px;"></div>
         </div>
       </div>
     </section>
 
+    <!-- Voice & Report -->
     <section id="sec-report" class="section">
-      <div class="panel" style="margin-bottom:14px; border-left:4px solid var(--teal);">
-        <div class="panel-header">
-          <h3>Live Voice Emergency Agent (Call / Mic + Auto Reply)</h3>
+      <div class="card">
+        <div class="card-head">
+          <h3>Live Voice Emergency Agent</h3>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <select id="voice-lang" style="width:auto;">
               <option value="ur-PK">Urdu (ur-PK)</option>
               <option value="en-US">English (en-US)</option>
             </select>
-            <label style="display:inline-flex; align-items:center; gap:4px; margin:0; font-weight:600;">
-              <input type="checkbox" id="voice-speak" checked style="width:auto;" /> Speak Reply
+            <label style="display:inline-flex; align-items:center; gap:5px; margin:0; cursor:pointer;">
+              <input type="checkbox" id="voice-speak" checked style="width:auto;" /> Voice Reply
             </label>
-            <button type="button" class="btn btn-primary" id="btn-voice-start" onclick="startVoiceAgent()">Start Call / Mic</button>
-            <button type="button" class="btn btn-danger" id="btn-voice-stop" onclick="stopVoiceAgent()" disabled>End Call</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-voice-start" onclick="startVoiceAgent()">Start Mic</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-voice-stop" onclick="stopVoiceAgent()" disabled>End Call</button>
           </div>
         </div>
-
-        <div class="agent-box" id="voice-status">
-          <b>Voice Agent Status:</b> Idle — Ready to receive emergency voice call.
-        </div>
-
-        <div style="margin-top:10px;">
-          <label for="voice-transcript">Live Call Transcript / Caller Message</label>
-          <textarea id="voice-transcript" placeholder="Bolain ya likhein: e.g. Lahore Gulberg mein bara accident hua hai, ambulance bhejein..."></textarea>
-        </div>
-
+        <div class="feed-item" id="voice-status"><b>Status:</b> Idle — Ready for voice or text emergency intake.</div>
+        <label for="voice-transcript">Caller Transcript</label>
+        <textarea id="voice-transcript" placeholder="e.g. Lahore Gulberg mein bara accident hua hai, ambulance bhejein..."></textarea>
         <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-blue" onclick="parseVoiceToForm()">Extract &amp; Reply</button>
-          <button type="button" class="btn btn-primary" onclick="submitVoiceEmergency()">Auto-Triage, Reply &amp; Submit</button>
+          <button type="button" class="btn btn-blue btn-sm" onclick="parseVoiceToForm()">Extract &amp; Reply</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="submitVoiceEmergency()">Triage &amp; Submit</button>
         </div>
-
-        <div class="agent-reply-log" id="voice-conversation">
-          <div class="msg-agent"><b>Agent:</b> Assalam-o-Alaikum! RescueDesk Voice Agent hazir hai. Apni emergency, shehar aur jagah batayein.</div>
+        <div class="chat-log" id="voice-conversation">
+          <div class="bubble-agent"><b>Agent:</b> Assalam-o-Alaikum! RescueDesk Voice Agent hazir hai.</div>
         </div>
       </div>
 
-      <div class="panel">
-        <div class="panel-header">
-          <h2>Report New Emergency (Manual + GPS + Authenticity Score)</h2>
-          <button type="button" class="btn btn-sm btn-blue" onclick="useCurrentGPS()">Use My Current Location (GPS)</button>
+      <div class="card">
+        <div class="card-head">
+          <h2>Report Emergency</h2>
+          <button type="button" class="btn btn-blue btn-sm" onclick="useCurrentGPS()">Use GPS</button>
         </div>
         <form id="report-form" onsubmit="submitEmergency(event)">
           <div class="form-grid">
             <div>
-              <label for="rep-hazard">Hazard Type</label>
+              <label for="rep-hazard">Hazard</label>
               <select id="rep-hazard" required>
-                <option value="fire">Fire / Aag</option>
-                <option value="flood">Flood / Silab</option>
-                <option value="accident">Road Accident</option>
+                <option value="fire">Fire</option>
+                <option value="flood">Flood</option>
+                <option value="accident">Accident</option>
                 <option value="earthquake">Earthquake</option>
-                <option value="medical">Medical Emergency</option>
-                <option value="security">Security Alert</option>
+                <option value="medical">Medical</option>
+                <option value="security">Security</option>
               </select>
             </div>
             <div>
-              <label for="rep-city">City (Pakistan)</label>
+              <label for="rep-city">City</label>
               <select id="rep-city" onchange="syncCityCoords()">
                 <option value="Islamabad" data-lat="33.6844" data-lon="73.0479">Islamabad</option>
                 <option value="Rawalpindi" data-lat="33.5651" data-lon="73.0169">Rawalpindi</option>
@@ -507,8 +562,8 @@
               </select>
             </div>
             <div>
-              <label for="rep-location">Exact Location / Landmark</label>
-              <input id="rep-location" placeholder="e.g. Blue Area / Shahrah-e-Faisal" required />
+              <label for="rep-location">Landmark / Area</label>
+              <input id="rep-location" placeholder="e.g. Blue Area / Gulberg" required />
             </div>
             <div>
               <label for="rep-lat">Latitude</label>
@@ -520,26 +575,25 @@
             </div>
           </div>
           <div style="margin-top:12px;">
-            <label for="rep-desc">Incident Description</label>
-            <textarea id="rep-desc" placeholder="Describe injuries, trapped people, fire spread, water level..." required></textarea>
+            <label for="rep-desc">Description</label>
+            <textarea id="rep-desc" placeholder="Describe injuries, trapped citizens, smoke, or road blockage..." required></textarea>
           </div>
-          <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
-            <button type="submit" class="btn btn-primary">Submit &amp; Run Agent Triage</button>
-            <button type="button" class="btn" onclick="previewNearbyFromForm()">Preview Nearby Stations</button>
+          <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="submit" class="btn btn-primary">Submit &amp; Triage</button>
+            <button type="button" class="btn" onclick="previewNearbyFromForm()">Preview Stations</button>
           </div>
         </form>
-        <div id="report-result" style="margin-top:14px;"></div>
+        <div id="report-result" style="margin-top:12px;"></div>
       </div>
     </section>
 
+    <!-- Dispatch -->
     <section id="sec-dispatch" class="section">
-      <div class="panel">
-        <div class="panel-header">
-          <h2>Proximity Station Activation (Fire, Police, Hospital)</h2>
-        </div>
-        <div class="form-grid" style="margin-bottom:12px;">
+      <div class="card">
+        <div class="card-head"><h2>Proximity Station Activation</h2></div>
+        <div class="form-grid">
           <div>
-            <label for="disp-hazard">Hazard Type</label>
+            <label for="disp-hazard">Hazard</label>
             <select id="disp-hazard">
               <option value="fire">Fire</option>
               <option value="flood">Flood</option>
@@ -549,14 +603,8 @@
               <option value="security">Security</option>
             </select>
           </div>
-          <div>
-            <label for="disp-lat">Latitude</label>
-            <input id="disp-lat" type="number" step="any" value="31.5204" />
-          </div>
-          <div>
-            <label for="disp-lon">Longitude</label>
-            <input id="disp-lon" type="number" step="any" value="74.3587" />
-          </div>
+          <div><label for="disp-lat">Latitude</label><input id="disp-lat" type="number" step="any" value="31.5204" /></div>
+          <div><label for="disp-lon">Longitude</label><input id="disp-lon" type="number" step="any" value="74.3587" /></div>
           <div style="display:flex; align-items:flex-end;">
             <button class="btn btn-blue" style="width:100%;" onclick="activateStationsManual()">Activate Nearest Units</button>
           </div>
@@ -565,90 +613,70 @@
       </div>
     </section>
 
+    <!-- Reports, Feedback & Contacts (Scoped) -->
     <section id="sec-reports" class="section">
-      <div class="panel">
-        <div class="panel-header">
-          <h2>Emergency Incident Log &amp; Period Reports</h2>
-          <span id="incident-count" style="font-size:13px; color:var(--muted); font-weight:700;">0 records</span>
+      <div class="card">
+        <div class="card-head">
+          <h2>Incident Log</h2>
+          <span id="incident-count" style="font-size:12.5px; color:var(--muted); font-weight:700;">0 records</span>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>ID</th>
-                <th>Hazard</th>
-                <th>Location</th>
-                <th>Severity</th>
-                <th>Authenticity</th>
-                <th>Status</th>
-                <th>Unit</th>
-                <th>Reported At</th>
-                <th>Actions</th>
+                <th>ID</th><th>Hazard</th><th>Location</th><th>Severity</th>
+                <th>Authenticity</th><th>Status</th><th>Unit</th><th>Reported</th><th>Actions</th>
               </tr>
             </thead>
             <tbody id="incidents-tbody">
-              <tr><td colspan="9" style="text-align:center; color:var(--muted);">Loading emergencies...</td></tr>
+              <tr><td colspan="9" style="text-align:center; color:var(--muted);">Loading...</td></tr>
             </tbody>
           </table>
         </div>
       </div>
 
       <div class="grid-2">
-        <div class="panel" style="margin-bottom:0;">
-          <div class="panel-header">
-            <h3>User Feedback System (Service Timeliness)</h3>
-            <span id="fb-stats" style="font-size:12px; font-weight:700; color:var(--teal);">Avg: 0.0/5 • On-Time: 0%</span>
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-head">
+            <h3>User Feedback</h3>
+            <span id="fb-stats" style="font-size:12px; color:#5eead4; font-weight:700;">Avg: 0.0/5 • On-Time: 0%</span>
           </div>
           <form onsubmit="submitFeedback(event)">
             <div class="form-grid">
+              <div><label for="fb-incident">Incident ID</label><input id="fb-incident" placeholder="e.g. DM-101" required /></div>
               <div>
-                <label for="fb-incident">Incident ID</label>
-                <input id="fb-incident" placeholder="e.g. 1 or DM-101" required />
-              </div>
-              <div>
-                <label for="fb-rating">Rating (1–5)</label>
+                <label for="fb-rating">Rating</label>
                 <select id="fb-rating">
-                  <option value="5">5 - Excellent</option>
-                  <option value="4">4 - Good</option>
-                  <option value="3">3 - Average</option>
-                  <option value="2">2 - Slow</option>
-                  <option value="1">1 - Poor</option>
+                  <option value="5">5 - Excellent</option><option value="4">4 - Good</option>
+                  <option value="3">3 - Average</option><option value="2">2 - Slow</option><option value="1">1 - Poor</option>
                 </select>
               </div>
               <div>
-                <label for="fb-ontime">Timely Response?</label>
-                <select id="fb-ontime">
-                  <option value="true">Yes, Timely</option>
-                  <option value="false">No, Delayed</option>
-                </select>
+                <label for="fb-ontime">Timely?</label>
+                <select id="fb-ontime"><option value="true">Yes</option><option value="false">No</option></select>
               </div>
             </div>
             <div style="margin-top:10px;">
-              <label for="fb-comment">Feedback Comment</label>
-              <textarea id="fb-comment" placeholder="Did emergency services arrive on time and handle the situation well?"></textarea>
+              <label for="fb-comment">Comment</label>
+              <textarea id="fb-comment" placeholder="Response time and handling notes..."></textarea>
             </div>
             <button type="submit" class="btn btn-primary btn-sm" style="margin-top:10px;">Submit Feedback</button>
           </form>
-          <div id="fb-list" style="margin-top:12px; font-size:13px;"></div>
+          <div id="fb-list" style="margin-top:12px;"></div>
         </div>
 
-        <div class="panel" style="margin-bottom:0;">
-          <div class="panel-header">
-            <h3>Admin Contact Information (Emergency Escalation)</h3>
-          </div>
-          <div id="admin-contacts-list" style="font-size:13px;">Loading contacts...</div>
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-head"><h3>Admin Escalation Contacts</h3></div>
+          <div id="admin-contacts-list">Loading contacts...</div>
         </div>
       </div>
     </section>
-  </div>
+  </main>
 
-  <div class="detail-modal" id="detail-modal" onclick="if(event.target===this) closeModal()">
-    <div class="detail-box">
-      <h3 id="modal-title" style="margin-top:0;">Emergency Details</h3>
+  <div class="modal-backdrop" id="detail-modal" onclick="if(event.target===this) closeModal()">
+    <div class="modal-card">
+      <div class="card-head"><h3 id="modal-title">Details</h3><button class="btn btn-sm" onclick="closeModal()">Close</button></div>
       <div id="modal-body"></div>
-      <div style="margin-top:16px; display:flex; justify-content:flex-end;">
-        <button class="btn btn-primary" onclick="closeModal()">Close</button>
-      </div>
     </div>
   </div>
 
@@ -657,50 +685,43 @@
   <script src="/static/js/app.js"></script>
   <script>
     const HAZARD_COLORS = {
-      flood: "#0284C7",
-      fire: "#DC2626",
-      accident: "#EA580C",
-      earthquake: "#7C3AED",
-      medical: "#DB2777",
-      security: "#1E293B"
+      flood: "#0284c7", fire: "#dc2626", accident: "#ea580c",
+      earthquake: "#7c3aed", medical: "#db2777", security: "#64748b"
     };
     const CITY_COORDS = {
-      islamabad: [33.6844, 73.0479],
-      rawalpindi: [33.5651, 73.0169],
-      lahore: [31.5204, 74.3587],
-      karachi: [24.8607, 67.0011],
-      peshawar: [34.0151, 71.5249],
-      multan: [30.1575, 71.5249],
-      quetta: [30.1798, 66.9750],
-      faisalabad: [31.4504, 73.1350],
-      sukkur: [27.7052, 68.8574]
+      islamabad: [33.6844, 73.0479], rawalpindi: [33.5651, 73.0169], lahore: [31.5204, 74.3587],
+      karachi: [24.8607, 67.0011], peshawar: [34.0151, 71.5249], multan: [30.1575, 71.5249],
+      quetta: [30.1798, 66.9750], faisalabad: [31.4504, 73.1350], sukkur: [27.7052, 68.8574]
     };
 
-    let currentPeriod = "all";
-    window.lastIncidents = [];
-    let localFallbackIncidents = [];
+    var currentPeriod = "all";
     let voiceRecognition = null;
     let voiceCallActive = false;
+    let pkMap = null, markerLayer = null, routeLayer = null;
 
-    const pkMap = L.map("pk-map", { minZoom: 4, maxZoom: 14 }).setView([30.3753, 69.3451], 6);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap contributors"
-    }).addTo(pkMap);
-    const markerLayer = L.layerGroup().addTo(pkMap);
-    const routeLayer = L.layerGroup().addTo(pkMap);
-
-    pkMap.on("click", function(e) {
-      document.getElementById("rep-lat").value = e.latlng.lat.toFixed(5);
-      document.getElementById("rep-lon").value = e.latlng.lng.toFixed(5);
-      showToast(`Map coordinates copied: ${e.latlng.lat.toFixed(3)}, ${e.latlng.lng.toFixed(3)}`);
-    });
+    try {
+      if (typeof L !== "undefined" && document.getElementById("pk-map")) {
+        pkMap = L.map("pk-map", { minZoom: 4, maxZoom: 14 }).setView([30.3753, 69.3451], 6);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap" }).addTo(pkMap);
+        markerLayer = L.layerGroup().addTo(pkMap);
+        routeLayer = L.layerGroup().addTo(pkMap);
+        pkMap.on("click", (e) => {
+          const latEl = document.getElementById("rep-lat");
+          const lonEl = document.getElementById("rep-lon");
+          if (latEl) latEl.value = e.latlng.lat.toFixed(5);
+          if (lonEl) lonEl.value = e.latlng.lng.toFixed(5);
+          showToast(`Coordinates set: ${e.latlng.lat.toFixed(3)}, ${e.latlng.lng.toFixed(3)}`);
+        });
+      }
+    } catch (_) {}
 
     function showToast(msg) {
       const el = document.getElementById("toast");
-      el.innerText = msg;
+      if (!el) return;
+      el.textContent = msg;
       el.style.display = "block";
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 3200);
+      window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 3000);
     }
 
     function computeAuthenticity(description, location, lat, lon) {
@@ -708,189 +729,121 @@
       const lower = text.toLowerCase();
       let score = 0.55;
       const reasons = [];
-
-      const inPk = lat >= 23.5 && lat <= 37.2 && lon >= 60.8 && lon <= 77.8;
-      if (inPk) { score += 0.10; reasons.push("Coordinates within Pakistan"); }
-      else { score -= 0.25; reasons.push("Coordinates outside Pakistan"); }
-
-      if (text.length >= 25) { score += 0.10; reasons.push("Detailed incident description"); }
-      else if (text.length < 8) { score -= 0.15; reasons.push("Very short report"); }
-
-      if (/(trapped|bleeding|building|highway|motorway|bridge|market|factory|hospital|injured|ambulance|پھنسے|خون|عمارت|شاہراہ)/.test(lower + " " + text)) {
-        score += 0.12; reasons.push("Actionable hazard details present");
-      }
-      if (/(prank|joke|mazak|fake|test call|bakwas|مذاق|جھوٹ)/.test(lower + " " + text)) {
-        score -= 0.35; reasons.push("Prank/test keywords detected");
-      }
-
+      if (lat >= 23.5 && lat <= 37.2 && lon >= 60.8 && lon <= 77.8) { score += 0.1; reasons.push("Inside Pakistan"); }
+      if (text.length >= 25) { score += 0.1; reasons.push("Detailed report"); }
+      if (/(trapped|bleeding|building|highway|injured|ambulance|پھنسے|خون|عمارت)/.test(lower + " " + text)) { score += 0.12; reasons.push("Actionable cues"); }
+      if (/(prank|joke|fake|test call|مذاق|جھوٹ)/.test(lower + " " + text)) { score -= 0.35; reasons.push("Prank signal"); }
       score = Math.max(0, Math.min(1, Number(score.toFixed(2))));
-      const verdict = score >= 0.75 ? "LIKELY_TRUE" : (score >= 0.45 ? "NEEDS_REVIEW" : "LIKELY_FAKE");
-      return { score, verdict, reasons };
+      return { score, verdict: score >= 0.75 ? "LIKELY_TRUE" : (score >= 0.45 ? "NEEDS_REVIEW" : "LIKELY_FAKE"), reasons };
     }
 
     function authBadgeHtml(inc) {
       const a = inc.authenticity || computeAuthenticity(inc.description, inc.location, Number(inc.lat || 33.68), Number(inc.lon || 73.04));
       const cls = a.verdict === "LIKELY_TRUE" ? "auth-true" : (a.verdict === "LIKELY_FAKE" ? "auth-fake" : "auth-review");
-      return `<span class="auth-badge ${cls}">${a.verdict} (${Math.round(a.score * 100)}%)</span>`;
+      return `<span class="auth-pill ${cls}">${a.verdict} (${Math.round(a.score * 100)}%)</span>`;
     }
 
     function appendConversation(sender, text) {
       const box = document.getElementById("voice-conversation");
       if (!box) return;
       const div = document.createElement("div");
-      div.className = sender === "caller" ? "msg-caller" : "msg-agent";
+      div.className = sender === "caller" ? "bubble-caller" : "bubble-agent";
       div.innerHTML = `<b>${sender === "caller" ? "Caller" : "Agent"}:</b> ${text}`;
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
     }
 
     function speakReply(text) {
-      const shouldSpeak = document.getElementById("voice-speak")?.checked;
-      if (!shouldSpeak || !("speechSynthesis" in window)) return;
+      if (!document.getElementById("voice-speak")?.checked || !("speechSynthesis" in window)) return;
       try {
         window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = document.getElementById("voice-lang")?.value || "en-US";
-        window.speechSynthesis.speak(utter);
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = document.getElementById("voice-lang")?.value || "en-US";
+        window.speechSynthesis.speak(u);
       } catch (_) {}
     }
 
-    function setVoiceStatus(text) {
-      const el = document.getElementById("voice-status");
-      if (el) el.innerHTML = `<b>Voice Agent Status:</b> ${text}`;
-    }
-
     function startVoiceAgent() {
-      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRec) {
-        setVoiceStatus("Mic API unavailable in this browser. Type/paste caller text and click Extract & Reply.");
-        return;
-      }
-
-      voiceRecognition = new SpeechRec();
-      voiceRecognition.lang = document.getElementById("voice-lang").value || "ur-PK";
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return showToast("Mic API unavailable; type transcript below.");
+      voiceRecognition = new SR();
+      voiceRecognition.lang = document.getElementById("voice-lang")?.value || "ur-PK";
       voiceRecognition.continuous = true;
       voiceRecognition.interimResults = true;
-
       voiceRecognition.onstart = () => {
         voiceCallActive = true;
         document.getElementById("btn-voice-start").disabled = true;
         document.getElementById("btn-voice-stop").disabled = false;
-        setVoiceStatus("LIVE — Listening to emergency caller...");
+        document.getElementById("voice-status").innerHTML = "<b>Status:</b> LIVE — Listening...";
       };
-
-      voiceRecognition.onresult = (event) => {
-        let transcript = "";
-        for (let i = 0; i < event.results.length; i++) {
-          transcript += event.results[i][0].transcript + " ";
-        }
-        document.getElementById("voice-transcript").value = transcript.trim();
+      voiceRecognition.onresult = (ev) => {
+        let t = "";
+        for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript + " ";
+        document.getElementById("voice-transcript").value = t.trim();
       };
-
-      voiceRecognition.onerror = (e) => {
-        setVoiceStatus(`Mic error (${e.error}). Type/paste text and click Extract & Reply.`);
-      };
-
       voiceRecognition.onend = () => {
         document.getElementById("btn-voice-start").disabled = false;
         document.getElementById("btn-voice-stop").disabled = true;
-        if (voiceCallActive) {
-          voiceCallActive = false;
-          parseVoiceToForm();
-        }
+        if (voiceCallActive) { voiceCallActive = false; parseVoiceToForm(); }
       };
-
       voiceRecognition.start();
     }
 
     function stopVoiceAgent() {
       voiceCallActive = false;
-      if (voiceRecognition) {
-        try { voiceRecognition.stop(); } catch (_) {}
-      }
-      document.getElementById("btn-voice-start").disabled = false;
-      document.getElementById("btn-voice-stop").disabled = true;
-      setVoiceStatus("Call ended. Extracting details & generating reply...");
+      try { voiceRecognition?.stop(); } catch (_) {}
       parseVoiceToForm();
     }
 
-    function detectHazard(rawText) {
-      const text = rawText.trim();
-      const lower = text.toLowerCase();
-      if (/(fire|aag|flame|smoke|burn|آگ|دھواں|جل)/.test(lower) || /(آگ|دھواں)/.test(text)) return "fire";
-      if (/(flood|silab|water|rain|drowning|dam|سیلاب|بارش|پانی)/.test(lower) || /(سیلاب|طغیانی)/.test(text)) return "flood";
-      if (/(accident|crash|hit|collision|car|bike|truck|bus|hadisa|takkar|injured|chot|حادثہ|ٹکر|گاڑی|زخمی)/.test(lower) || /(حادثہ|ٹکر|گاڑی|زخمی)/.test(text)) return "accident";
-      if (/(earthquake|quake|tremor|shake|زلزلہ)/.test(lower) || /زلزلہ/.test(text)) return "earthquake";
-      if (/(medical|ambulance|heart|bleeding|hospital|doctor|emergency|طبی|ایمبولینس|ہسپتال)/.test(lower) || /(طبی|ایمبولینس|ہسپتال)/.test(text)) return "medical";
+    function detectHazard(raw) {
+      const t = raw.trim(), l = t.toLowerCase();
+      if (/(fire|aag|smoke|آگ|دھواں)/.test(l) || /(آگ|دھواں)/.test(t)) return "fire";
+      if (/(flood|silab|water|سیلاب|پانی)/.test(l) || /سیلاب/.test(t)) return "flood";
+      if (/(accident|crash|hit|حادثہ|ٹکر|زخمی)/.test(l) || /(حادثہ|ٹکر)/.test(t)) return "accident";
+      if (/(earthquake|quake|زلزلہ)/.test(l) || /زلزلہ/.test(t)) return "earthquake";
+      if (/(medical|ambulance|hospital|ایمبولینس|ہسپتال)/.test(l) || /ایمبولینس/.test(t)) return "medical";
       return "security";
     }
 
     function parseVoiceToForm() {
       const text = (document.getElementById("voice-transcript")?.value || "").trim();
-      if (!text) {
-        showToast("Please speak or type emergency text first");
-        return null;
-      }
-
+      if (!text) return showToast("Enter or speak emergency text first"), null;
       const hazard = detectHazard(text);
       document.getElementById("rep-hazard").value = hazard;
 
-      const cityMap = {
-        islamabad: "Islamabad", "اسلام آباد": "Islamabad",
-        rawalpindi: "Rawalpindi", "راولپنڈی": "Rawalpindi", "pindi": "Rawalpindi",
-        lahore: "Lahore", "لاہور": "Lahore",
-        karachi: "Karachi", "کراچی": "Karachi",
-        peshawar: "Peshawar", "پشاور": "Peshawar",
-        multan: "Multan", "ملتان": "Multan",
-        quetta: "Quetta", "کوئٹہ": "Quetta",
-        faisalabad: "Faisalabad", "فیصل آباد": "Faisalabad",
-        sukkur: "Sukkur", "سکھر": "Sukkur"
+      const cities = {
+        islamabad: "Islamabad", "اسلام آباد": "Islamabad", rawalpindi: "Rawalpindi", "راولپنڈی": "Rawalpindi",
+        lahore: "Lahore", "لاہور": "Lahore", karachi: "Karachi", "کراچی": "Karachi",
+        peshawar: "Peshawar", "پشاور": "Peshawar", multan: "Multan", "ملتان": "Multan",
+        quetta: "Quetta", "کوئٹہ": "Quetta", faisalabad: "Faisalabad", sukkur: "Sukkur"
       };
-
-      const cityEl = document.getElementById("rep-city");
-      const lower = text.toLowerCase();
-      for (const [key, val] of Object.entries(cityMap)) {
-        if (lower.includes(key) || text.includes(key)) {
-          cityEl.value = val;
-          syncCityCoords();
-          break;
-        }
+      const citySel = document.getElementById("rep-city");
+      const low = text.toLowerCase();
+      for (const [k, v] of Object.entries(cities)) {
+        if (low.includes(k) || text.includes(k)) { citySel.value = v; syncCityCoords(); break; }
       }
-
-      document.getElementById("rep-desc").value = `[Voice Call] ${text}`;
+      document.getElementById("rep-desc").value = `[Voice] ${text}`;
       const locEl = document.getElementById("rep-location");
-      if (!locEl.value.trim()) locEl.value = `${cityEl.value} (Voice Reported)`;
-
-      const lat = Number(document.getElementById("rep-lat").value);
-      const lon = Number(document.getElementById("rep-lon").value);
-      const auth = computeAuthenticity(text, locEl.value, lat, lon);
-
+      if (!locEl.value.trim()) locEl.value = `${citySel.value} (Voice)`;
+      const auth = computeAuthenticity(text, locEl.value, Number(rep-lat.value), Number(rep-lon.value));
       appendConversation("caller", text);
-      const reply = `Samajh gaya. ${hazard.toUpperCase()} emergency in ${cityEl.value} detect hui hai (${auth.verdict}, ${Math.round(auth.score * 100)}%). Nearest Fire, Police aur Hospital units check ki ja rahi hain.`;
+      const reply = `${hazard.toUpperCase()} in ${citySel.value} (${auth.verdict}, ${Math.round(auth.score * 100)}%). Checking nearest stations.`;
       appendConversation("agent", reply);
       speakReply(reply);
-      setVoiceStatus(`Detected ${hazard.toUpperCase()} in ${cityEl.value} — ${auth.verdict}`);
       previewNearbyFromForm();
-      return { hazard, city: cityEl.value, location: locEl.value, description: document.getElementById("rep-desc").value };
+      return true;
     }
 
     async function submitVoiceEmergency() {
-      const parsed = parseVoiceToForm();
-      if (!parsed) return;
+      if (!parseVoiceToForm()) return;
       await submitEmergency(null);
     }
 
     function useCurrentGPS() {
-      if (!navigator.geolocation) {
-        return showToast("GPS not supported in this browser");
-      }
+      if (!navigator.geolocation) return showToast("GPS unavailable");
       navigator.geolocation.getCurrentPosition(
-        pos => {
-          document.getElementById("rep-lat").value = pos.coords.latitude.toFixed(5);
-          document.getElementById("rep-lon").value = pos.coords.longitude.toFixed(5);
-          showToast("Live GPS coordinates loaded!");
-        },
-        () => showToast("GPS permission denied or unavailable")
+        (p) => { rep-lat.value = p.coords.latitude.toFixed(5); rep-lon.value = p.coords.longitude.toFixed(5); showToast("GPS updated"); },
+        () => showToast("GPS blocked")
       );
     }
 
@@ -904,176 +857,117 @@
     function inferCoords(inc) {
       if (inc.lat && inc.lon) return [Number(inc.lat), Number(inc.lon)];
       const txt = String(inc.location || inc.zone || inc.city || "").toLowerCase();
-      for (const [city, coords] of Object.entries(CITY_COORDS)) {
-        if (txt.includes(city)) return coords;
-      }
+      for (const [c, xy] of Object.entries(CITY_COORDS)) if (txt.includes(c)) return xy;
       return null;
     }
 
     function loadDemoData() {
-      const nowStr = new Date().toISOString().slice(0, 16).replace("T", " ");
-      localFallbackIncidents = [
-        { id: "DM-101", hazard: "fire", city: "Lahore", location: "Gulberg Market, Lahore", lat: 31.515, lon: 74.350, severity: "CRITICAL", status: "PENDING_APPROVAL", unit: "Rescue 1122 Fire", created_at: nowStr, description: "Major building fire in market basement, smoke rising and people trapped." },
-        { id: "DM-102", hazard: "accident", city: "Islamabad", location: "Blue Area Expressway, Islamabad", lat: 33.710, lon: 73.060, severity: "HIGH", status: "DISPATCHED", unit: "PIMS Trauma + Police", created_at: nowStr, description: "Multi-car highway collision with injured passengers needing ambulance." },
-        { id: "DM-103", hazard: "flood", city: "Karachi", location: "Clifton Underpass, Karachi", lat: 24.830, lon: 67.030, severity: "HIGH", status: "PENDING_APPROVAL", unit: "Central Rescue Boat", created_at: nowStr, description: "Heavy rain flooding road underpass, vehicles stranded in water." },
-        { id: "DM-104", hazard: "earthquake", city: "Quetta", location: "Civil Lines, Quetta", lat: 30.200, lon: 67.015, severity: "CRITICAL", status: "DISPATCHED", unit: "Quetta Fire & Medical", created_at: nowStr, description: "Strong tremor cracked old building walls near market." },
-        { id: "DM-105", hazard: "medical", city: "Peshawar", location: "Hayatabad Phase 3, Peshawar", lat: 33.996, lon: 71.452, severity: "HIGH", status: "RESOLVED", unit: "Lady Reading Ambulance", created_at: nowStr, description: "Cardiac emergency patient transported safely to hospital." },
-        { id: "DM-106", hazard: "security", city: "Multan", location: "Cantt Chowk, Multan", lat: 30.198, lon: 71.468, severity: "LOW", status: "REJECTED", unit: "N/A", created_at: nowStr, description: "Prank joke test call with no verifiable details." }
+      const now = new Date().toISOString().slice(0, 16).replace("T", " ");
+      const presets = [
+        { id: "DM-101", hazard: "fire", city: "Lahore", location: "Gulberg Market, Lahore", lat: 31.515, lon: 74.35, severity: "CRITICAL", status: "PENDING_APPROVAL", unit: "Rescue 1122 Fire", created_at: now, description: "Basement fire with smoke and trapped civilians." },
+        { id: "DM-102", hazard: "accident", city: "Islamabad", location: "Blue Area Expressway, Islamabad", lat: 33.71, lon: 73.06, severity: "HIGH", status: "DISPATCHED", unit: "PIMS Trauma", created_at: now, description: "Highway collision with injured commuters." },
+        { id: "DM-103", hazard: "flood", city: "Karachi", location: "Clifton Underpass, Karachi", lat: 24.83, lon: 67.03, severity: "HIGH", status: "PENDING_APPROVAL", unit: "Rescue Boat", created_at: now, description: "Flash flooding stranded vehicles." },
+        { id: "DM-104", hazard: "earthquake", city: "Quetta", location: "Civil Lines, Quetta", lat: 30.2, lon: 67.015, severity: "CRITICAL", status: "DISPATCHED", unit: "Quetta Rescue", created_at: now, description: "Tremor cracked old masonry." },
+        { id: "DM-105", hazard: "medical", city: "Peshawar", location: "Hayatabad Phase 3, Peshawar", lat: 33.996, lon: 71.452, severity: "HIGH", status: "RESOLVED", unit: "LRH Ambulance", created_at: now, description: "Cardiac patient transferred." },
+        { id: "DM-106", hazard: "security", city: "Multan", location: "Cantt Chowk, Multan", lat: 30.198, lon: 71.468, severity: "LOW", status: "REJECTED", unit: "N/A", created_at: now, description: "Prank test call." }
       ];
-      showToast("6 Pakistan Demo Incidents loaded!");
+      presets.forEach(p => window.recordSubmittedIncident?.(p));
+      showToast("6 Pakistan demo incidents loaded");
       refreshAll();
     }
 
-    async function fetchIncidentsFallback(period, statusVal) {
-      const urls = [
-        `/api/v1/dashboard/incidents?period=${encodeURIComponent(period)}&status=${encodeURIComponent(statusVal)}`,
-        `/api/v1/incidents`
-      ];
-      for (const u of urls) {
-        try {
-          const r = await fetch(u);
-          if (r.ok) {
-            const d = await r.json();
-            const list = Array.isArray(d) ? d : (Array.isArray(d.incidents) ? d.incidents : []);
-            if (list.length || !localFallbackIncidents.length) return list;
-          }
-        } catch (_) {}
-      }
-      return localFallbackIncidents;
-    }
-
-    async function refreshAll() {
-      const statusVal = document.getElementById("status-filter").value;
-      let items = await fetchIncidentsFallback(currentPeriod, statusVal);
-      if (!items.length && localFallbackIncidents.length) items = localFallbackIncidents;
-      if (statusVal && statusVal !== "ALL") {
-        items = items.filter(i => String(i.status || "").toUpperCase() === statusVal.toUpperCase());
-      }
-      window.lastIncidents = items;
-
-      let summaryLoaded = false;
-      try {
-        const sRes = await fetch(`/api/v1/dashboard/summary?period=${encodeURIComponent(currentPeriod)}`);
-        if (sRes.ok) {
-          const s = await sRes.json();
-          if ((s.total_emergencies ?? 0) > 0 || !localFallbackIncidents.length) {
-            setKpis(s);
-            summaryLoaded = true;
-          }
-        }
-      } catch (_) {}
-
-      if (!summaryLoaded) {
-        const upper = (x) => String(x.status || "").toUpperCase();
-        const pending = items.filter(i => upper(i).includes("PENDING")).length;
-        const dispatched = items.filter(i => upper(i) === "DISPATCHED").length;
-        const resolved = items.filter(i => ["RESOLVED", "CLOSED"].includes(upper(i))).length;
-        const rejected = items.filter(i => upper(i) === "REJECTED").length;
-        setKpis({
-          total_emergencies: items.length,
-          active_emergencies: pending + dispatched,
-          resolved_emergencies: resolved,
-          pending,
-          dispatched,
-          rejected
-        });
-      }
-
-      renderQueue(items);
-      if (typeof applySearchFilter === "function") applySearchFilter();
-      else renderTableAndMap(items);
-      if (typeof loadNotifications === "function") loadNotifications();
-    }
-
-    function setKpis(s) {
-      document.getElementById("kpi-total").innerText = s.total_emergencies ?? 0;
-      document.getElementById("kpi-active").innerText = s.active_emergencies ?? 0;
-      document.getElementById("kpi-resolved").innerText = s.resolved_emergencies ?? 0;
-      document.getElementById("kpi-pending").innerText = s.pending ?? 0;
-      document.getElementById("kpi-dispatched").innerText = s.dispatched ?? 0;
-      document.getElementById("kpi-rejected").innerText = s.rejected ?? 0;
+    function setKpis(items) {
+      const u = (x) => String(x.status || "").toUpperCase();
+      const pending = items.filter(i => u(i).includes("PENDING")).length;
+      const dispatched = items.filter(i => u(i) === "DISPATCHED").length;
+      const resolved = items.filter(i => ["RESOLVED", "CLOSED"].includes(u(i))).length;
+      const rejected = items.filter(i => u(i) === "REJECTED").length;
+      document.getElementById("kpi-total").textContent = items.length;
+      document.getElementById("kpi-active").textContent = pending + dispatched;
+      document.getElementById("kpi-resolved").textContent = resolved;
+      document.getElementById("kpi-pending").textContent = pending;
+      document.getElementById("kpi-dispatched").textContent = dispatched;
+      document.getElementById("kpi-rejected").textContent = rejected;
     }
 
     function renderQueue(items) {
       const q = document.getElementById("pending-queue");
-      const pending = items.filter(i => String(i.status || "").toUpperCase().includes("PENDING")).slice(0, 5);
+      if (!q) return;
+      const pending = items.filter(i => String(i.status || "").toUpperCase().includes("PENDING")).slice(0, 6);
       if (!pending.length) {
-        q.innerHTML = `<div style="font-size:13px; color:var(--muted);">No pending HITL approvals. Click "Load Demo Data" above or submit a report.</div>`;
+        q.innerHTML = `<div class="feed-item" style="color:var(--muted);">No pending HITL approvals.</div>`;
         return;
       }
       q.innerHTML = pending.map(inc => `
-        <div class="agent-step" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <div>
-            <b>#${inc.id}</b> • ${(inc.hazard || inc.type || "ALERT").toUpperCase()} — ${inc.location || inc.zone || "Pakistan"}<br>
-            ${authBadgeHtml(inc)}
-          </div>
-          <div style="display:flex; gap:4px;">
-            <button class="btn btn-sm btn-primary" onclick="decideIncident('${inc.id}', 'approve')">Approve</button>
-            <button class="btn btn-sm btn-danger" onclick="decideIncident('${inc.id}', 'reject')">Reject</button>
+        <div class="feed-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div><b>#${inc.id}</b> • ${String(inc.hazard || inc.hazard_type || "ALERT").toUpperCase()}<br><span style="color:var(--muted);">${inc.location || inc.zone || "Pakistan"}</span></div>
+          <div style="display:flex;gap:5px;">
+            <button class="btn btn-primary btn-sm" onclick="decideIncident('${inc.id}','approve')">Approve</button>
+            <button class="btn btn-danger btn-sm" onclick="decideIncident('${inc.id}','reject')">Reject</button>
           </div>
         </div>
       `).join("");
     }
 
     function renderTableAndMap(items) {
+      setKpis(items);
+      renderQueue(items);
       const tbody = document.getElementById("incidents-tbody");
-      markerLayer.clearLayers();
-      routeLayer.clearLayers();
-      document.getElementById("incident-count").innerText = `${items.length} record${items.length === 1 ? "" : "s"}`;
+      document.getElementById("incident-count").textContent = `${items.length} records`;
+      if (markerLayer) markerLayer.clearLayers();
+      if (routeLayer) routeLayer.clearLayers();
 
       if (!items.length) {
-        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--muted);">No emergencies found. Click "Load Demo Data (Pakistan)" or submit via Voice Agent.</td></tr>`;
-        document.getElementById("map-note").innerText = "0 plotted incident markers.";
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted);">No incidents match. Click Load Demo or submit a report.</td></tr>`;
         return;
       }
 
-      let plotted = 0;
       tbody.innerHTML = "";
+      let plotted = 0;
       items.forEach(inc => {
-        const hazard = String(inc.hazard || inc.type || "security").toLowerCase();
-        const color = HAZARD_COLORS[hazard] || "#1E293B";
+        const hazard = String(inc.hazard || inc.hazard_type || "security").toLowerCase();
+        const color = HAZARD_COLORS[hazard] || "#64748b";
         const loc = inc.location || inc.zone || inc.city || "Pakistan";
         const coords = inferCoords(inc);
 
         const tr = document.createElement("tr");
         tr.innerHTML = `
           <td><b>#${inc.id ?? "-"}</b></td>
-          <td><span class="badge" style="background:${color}">${hazard.toUpperCase()}</span></td>
+          <td><span class="badge" style="background:${color}">${hazard}</span></td>
           <td>${loc}</td>
-          <td><b>${inc.severity || "-"}</b></td>
+          <td><b>${inc.severity || "P2"}</b></td>
           <td>${authBadgeHtml(inc)}</td>
           <td><span class="status-pill">${inc.status || "-"}</span></td>
-          <td>${inc.unit || "Pending"}</td>
+          <td>${inc.unit || inc.recommended_unit || "Pending"}</td>
           <td>${inc.created_at || "-"}</td>
-          <td style="display:flex; gap:4px;">
-            <button class="btn btn-sm btn-primary" onclick='openDetails(${JSON.stringify(inc).replace(/'/g, "&#39;")})'>Details</button>
-            <button class="btn btn-sm" onclick="decideIncident('${inc.id}', 'approve')">Dispatch</button>
+          <td style="display:flex;gap:5px;">
+            <button class="btn btn-primary btn-sm" onclick='openDetails(${JSON.stringify(inc).replace(/'/g, "&#39;")})'>Details</button>
+            <button class="btn btn-sm" onclick="decideIncident('${inc.id}','approve')">Dispatch</button>
           </td>
         `;
         tbody.appendChild(tr);
 
-        if (coords) {
+        if (coords && markerLayer) {
           plotted++;
-          const m = L.circleMarker(coords, { radius: 9, color, fillColor: color, fillOpacity: 0.85, weight: 2 })
-            .bindPopup(`<b>${hazard.toUpperCase()} (#${inc.id})</b><br>${loc}<br>Status: ${inc.status}<br>${authBadgeHtml(inc)}`)
+          const m = L.circleMarker(coords, { radius: 9, color, fillColor: color, fillOpacity: 0.88, weight: 2 })
+            .bindPopup(`<b>${hazard.toUpperCase()} #${inc.id}</b><br>${loc}<br>${inc.status}`)
             .addTo(markerLayer);
           m.on("click", () => drawRoutesOnMap(hazard, coords[0], coords[1]));
         }
       });
-      document.getElementById("map-note").innerText = `Showing ${plotted} plotted incident marker(s). Click any marker to draw dotted lines to nearest Fire, Police & Hospital.`;
+      document.getElementById("map-note").textContent = `${plotted} plotted markers • Click any marker for dotted dispatch routes.`;
     }
 
     async function drawRoutesOnMap(hazard, lat, lon) {
+      if (!routeLayer) return;
       routeLayer.clearLayers();
       try {
         const res = await fetch(`/api/v1/dispatch/nearby?hazard=${encodeURIComponent(hazard)}&lat=${lat}&lon=${lon}`);
         if (!res.ok) return;
         const data = await res.json();
         (data.activated_facilities || []).forEach(f => {
-          L.circleMarker([f.lat, f.lon], { radius: 6, color: "#0f766e", fillColor: "#14b8a6", fillOpacity: 0.9 })
-            .bindPopup(`<b>${f.name}</b><br>${String(f.type).toUpperCase()}<br>${f.distance_km} km • ETA ~${f.eta_min} min`)
-            .addTo(routeLayer);
-          L.polyline([[lat, lon], [f.lat, f.lon]], { color: "#0f766e", weight: 2, dashArray: "6,6" }).addTo(routeLayer);
+          L.circleMarker([f.lat, f.lon], { radius: 6, color: "#14b8a6", fillColor: "#2dd4bf", fillOpacity: 0.95 }).addTo(routeLayer);
+          L.polyline([[lat, lon], [f.lat, f.lon]], { color: "#2dd4bf", weight: 2.5, dashArray: "6,6" }).addTo(routeLayer);
         });
       } catch (_) {}
     }
@@ -1085,177 +979,112 @@
       const location = (document.getElementById("rep-location").value || `${city} Emergency`).trim();
       const lat = Number(document.getElementById("rep-lat").value);
       const lon = Number(document.getElementById("rep-lon").value);
-      const description = (document.getElementById("rep-desc").value || `${hazard} reported in ${city}`).trim();
+      const description = (document.getElementById("rep-desc").value || `${hazard} in ${city}`).trim();
       const authenticity = computeAuthenticity(description, location, lat, lon);
 
-      const formData = new FormData();
-      formData.append("zone", `${location}, ${city}`);
-      formData.append("source", "Dashboard");
-      formData.append("note", description);
+      const fd = new FormData();
+      fd.append("zone", `${location}, ${city}`);
+      fd.append("source", "Dashboard");
+      fd.append("note", description);
 
       try {
-        const res = await fetch("/api/v1/incidents", {
-          method: "POST",
-          body: formData
-        });
+        const res = await fetch("/api/v1/incidents", { method: "POST", body: fd });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-        document.getElementById("report-result").innerHTML = `<div class="agent-box"><b>Submitted:</b> ${hazard.toUpperCase()} in ${location} — <b>${authenticity.verdict}</b> (${Math.round(authenticity.score * 100)}%).</div>`;
-        const reply = `Report #${data.id || "NEW"} submit ho gayi hai. Authenticity verdict: ${authenticity.verdict}.`;
-        appendConversation("agent", reply);
-        speakReply(reply);
-        showToast("Emergency submitted to AI Triage Agent");
-        refreshAll();
-      } catch (err) {
-        const fallbackId = `LOC-${Date.now().toString().slice(-4)}`;
-        const record = {
-          id: fallbackId, hazard, city, location, lat, lon,
-          severity: hazard === "fire" || hazard === "accident" ? "HIGH" : "MEDIUM",
-          status: "PENDING_APPROVAL", unit: "Awaiting HITL",
-          created_at: new Date().toISOString().slice(0, 16).replace("T", " "),
+        window.recordSubmittedIncident?.({
+          id: data.id || `SRV-${Date.now().toString().slice(-4)}`, code: data.code, hazard, city, location, lat, lon,
+          severity: data.severity || "HIGH", status: data.status || "PENDING_APPROVAL",
+          unit: data.recommended_unit || "Awaiting HITL", created_at: new Date().toISOString().slice(0, 16).replace("T", " "),
           description, authenticity
-        };
-        localFallbackIncidents.unshift(record);
-        document.getElementById("report-result").innerHTML = `<div class="agent-box" style="border-color:var(--amber);"><b>Live Session Queue (#${fallbackId}):</b> ${hazard.toUpperCase()} logged (${authenticity.verdict}, ${Math.round(authenticity.score * 100)}%). Backend note: ${err.message}</div>`;
-        const reply = `Report #${fallbackId} live queue mein add ho gayi hai. Verdict: ${authenticity.verdict}.`;
-        appendConversation("agent", reply);
-        speakReply(reply);
-        showToast(`Logged locally as #${fallbackId}`);
-        refreshAll();
+        });
+        showToast("Submitted to AI Triage");
+      } catch (_) {
+        const id = `LOC-${Date.now().toString().slice(-4)}`;
+        window.recordSubmittedIncident?.({
+          id, hazard, city, location, lat, lon, severity: "HIGH", status: "PENDING_APPROVAL",
+          unit: "Awaiting HITL", created_at: new Date().toISOString().slice(0, 16).replace("T", " "), description, authenticity
+        });
+        showToast(`Queued locally as #${id}`);
       }
+      refreshAll();
     }
 
     async function previewNearbyFromForm() {
-      const hazard = document.getElementById("rep-hazard").value;
-      const lat = document.getElementById("rep-lat").value;
-      const lon = document.getElementById("rep-lon").value;
-      await renderNearbyToElement(hazard, lat, lon, "report-result");
+      await renderNearbyToElement(rep-hazard.value, rep-lat.value, rep-lon.value, "report-result");
     }
-
     async function activateStationsManual() {
-      const hazard = document.getElementById("disp-hazard").value;
-      const lat = document.getElementById("disp-lat").value;
-      const lon = document.getElementById("disp-lon").value;
-      await renderNearbyToElement(hazard, lat, lon, "dispatch-stations-output");
+      await renderNearbyToElement(disp-hazard.value, disp-lat.value, disp-lon.value, "dispatch-stations-output");
     }
-
     async function renderNearbyToElement(hazard, lat, lon, targetId) {
       const el = document.getElementById(targetId);
-      el.innerHTML = `<div class="agent-box">Activating nearest Fire, Police, and Hospital units...</div>`;
+      if (!el) return;
+      el.innerHTML = `<div class="feed-item">Finding nearest Fire, Police &amp; Hospital units...</div>`;
       try {
         const res = await fetch(`/api/v1/dispatch/nearby?hazard=${encodeURIComponent(hazard)}&lat=${lat}&lon=${lon}`);
         const data = await res.json();
         const list = data.activated_facilities || [];
         el.innerHTML = `<ul class="nearby-list">` + list.map(f =>
-          `<li><span><b>${f.name}</b> (${String(f.type).toUpperCase()} — ${f.city})</span><span style="color:var(--teal); font-weight:700;">${f.distance_km} km • ETA ~${f.eta_min} min</span></li>`
+          `<li><span><b>${f.name}</b> • ${String(f.type).toUpperCase()} (${f.city})</span><b style="color:#5eead4;">${f.distance_km} km • ~${f.eta_min}m</b></li>`
         ).join("") + `</ul>`;
-      } catch (err) {
-        el.innerHTML = `<div class="agent-box" style="color:var(--red);">Failed to load nearby stations from /api/v1/dispatch/nearby.</div>`;
+      } catch (_) {
+        el.innerHTML = `<div class="feed-item" style="border-left-color:var(--red);">Unable to reach /api/v1/dispatch/nearby.</div>`;
       }
     }
 
     async function decideIncident(id, decision) {
-      const mappedDecision = (decision === "approve" || decision === "DISPATCH") ? "DISPATCH" : "REJECT";
-      const idStr = String(id);
-      if (!/^\d+$/.test(idStr)) {
-        localFallbackIncidents = localFallbackIncidents.map(i =>
-          String(i.id) === idStr
-            ? {
-                ...i,
-                status: mappedDecision === "DISPATCH" ? "DISPATCHED" : "REJECTED",
-                unit: mappedDecision === "DISPATCH" ? "Rescue 1122 Active" : "Rejected"
-              }
-            : i
-        );
-        showToast(`Demo incident #${idStr} marked ${mappedDecision === "DISPATCH" ? "DISPATCHED" : "REJECTED"}`);
-        refreshAll();
-        return;
-      }
-
-      try {
-        const r = await fetch(`/api/v1/incidents/${encodeURIComponent(idStr)}/decide`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ decision: mappedDecision })
-        });
-        if (r.ok) {
-          showToast(`Incident #${idStr} updated (${mappedDecision})`);
-          refreshAll();
-          return;
-        }
-      } catch (_) {}
-
-      localFallbackIncidents = localFallbackIncidents.map(i =>
-        String(i.id) === idStr
-          ? { ...i, status: mappedDecision === "DISPATCH" ? "DISPATCHED" : "REJECTED", unit: mappedDecision === "DISPATCH" ? "Rescue 1122 Active" : "Rejected" }
-          : i
-      );
-      showToast(`Incident #${idStr} marked ${mappedDecision === "DISPATCH" ? "DISPATCHED" : "REJECTED"}`);
-      refreshAll();
+      await decide(id, decision === "approve" ? "DISPATCH" : "REJECT");
+      showToast(`Incident #${id} updated`);
     }
 
     async function openDetails(inc) {
-      const hazard = String(inc.hazard || inc.type || "security").toLowerCase();
+      const hazard = String(inc.hazard || inc.hazard_type || "security").toLowerCase();
       const loc = inc.location || inc.zone || inc.city || "Pakistan";
       const coords = inferCoords(inc) || [33.6844, 73.0479];
       const auth = inc.authenticity || computeAuthenticity(inc.description, loc, coords[0], coords[1]);
-
-      document.getElementById("modal-title").innerText = `Emergency #${inc.id} — ${hazard.toUpperCase()}`;
+      document.getElementById("modal-title").textContent = `Emergency #${inc.id} — ${hazard.toUpperCase()}`;
       document.getElementById("modal-body").innerHTML = `
         <div class="detail-grid">
-          <div><b>Location:</b><br>${loc}</div>
-          <div><b>Severity:</b><br>${inc.severity || "N/A"}</div>
-          <div><b>Status:</b><br>${inc.status || "N/A"}</div>
-          <div><b>Assigned Unit:</b><br>${inc.unit || "Pending"}</div>
-          <div><b>Authenticity:</b><br>${auth.verdict} (${Math.round(auth.score * 100)}%)</div>
-          <div><b>Reported At:</b><br>${inc.created_at || "N/A"}</div>
+          <div><b>Location:</b><br>${loc}</div><div><b>Severity:</b><br>${inc.severity || "P2"}</div>
+          <div><b>Status:</b><br>${inc.status || "-"}</div><div><b>Unit:</b><br>${inc.unit || inc.recommended_unit || "Pending"}</div>
+          <div><b>Authenticity:</b><br>${auth.verdict} (${Math.round(auth.score * 100)}%)</div><div><b>Reported:</b><br>${inc.created_at || "-"}</div>
         </div>
-        <div class="agent-box" style="margin-bottom:12px;">
-          <b>Authenticity Signals:</b><br>${auth.reasons.join(" • ")}
-        </div>
-        <div id="modal-nearby">Loading nearby stations...</div>
+        <div id="modal-nearby">Loading stations...</div>
       `;
       document.getElementById("detail-modal").style.display = "flex";
       drawRoutesOnMap(hazard, coords[0], coords[1]);
       await renderNearbyToElement(hazard, coords[0], coords[1], "modal-nearby");
     }
-
-    function closeModal() {
-      document.getElementById("detail-modal").style.display = "none";
-    }
+    function closeModal() { document.getElementById("detail-modal").style.display = "none"; }
 
     function exportCSV() {
       const items = window.lastIncidents || [];
-      if (!items.length) return showToast("No records to export");
+      if (!items.length) return showToast("Nothing to export");
       const headers = ["id", "hazard", "location", "severity", "status", "unit", "created_at"];
-      const rows = items.map(i => headers.map(h => `"${String(i[h] ?? "").replace(/"/g, '""')}"`).join(","));
-      const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const csv = [headers.join(","), ...items.map(i => headers.map(h => `"${String(i[h] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `rescuedesk_${currentPeriod}_report.csv`;
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      a.download = `rescuedesk_${currentPeriod}.csv`;
       a.click();
     }
 
-    document.querySelectorAll("#main-nav .nav-tab").forEach(tab => {
-      tab.addEventListener("click", () => {
+    document.addEventListener("click", (e) => {
+      const tab = e.target.closest("#main-nav .nav-tab");
+      if (tab) {
         document.querySelectorAll("#main-nav .nav-tab").forEach(t => t.classList.remove("active"));
         document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
         tab.classList.add("active");
-        document.getElementById(tab.dataset.section).classList.add("active");
-        if (tab.dataset.section === "sec-command") setTimeout(() => pkMap.invalidateSize(), 120);
-      });
-    });
-
-    document.querySelectorAll("#report-tabs button").forEach(btn => {
-      btn.addEventListener("click", () => {
+        document.getElementById(tab.dataset.section)?.classList.add("active");
+        if (tab.dataset.section === "sec-command" && pkMap) setTimeout(() => pkMap.invalidateSize(), 120);
+        return;
+      }
+      const pBtn = e.target.closest("#report-tabs button");
+      if (pBtn) {
         document.querySelectorAll("#report-tabs button").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        currentPeriod = btn.dataset.period;
+        pBtn.classList.add("active");
+        currentPeriod = pBtn.dataset.period || "all";
         refreshAll();
-      });
+      }
     });
-
-    refreshAll();
   </script>
 </body>
 </html>

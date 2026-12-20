@@ -1,7 +1,7 @@
 let currentFilter = "ALL";
 let lastSpokenCode = null;
 window.lastIncidents = [];
-let localFallbackIncidents = [];
+window.localFallbackIncidents = window.localFallbackIncidents || [];
 
 const DEMO_STORAGE_KEY = "rescuedesk_demo_incidents_v4";
 
@@ -27,17 +27,17 @@ function setText(id, value) {
 
 function saveDemoStorage() {
   try {
-    sessionStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(localFallbackIncidents));
+    sessionStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(window.localFallbackIncidents));
   } catch (_) {}
 }
 
 function restoreDemoStorage() {
-  if (localFallbackIncidents.length) return;
+  if (window.localFallbackIncidents.length) return;
   try {
     const raw = sessionStorage.getItem(DEMO_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) localFallbackIncidents = parsed;
+      if (Array.isArray(parsed)) window.localFallbackIncidents = parsed;
     }
   } catch (_) {}
 }
@@ -48,8 +48,7 @@ function mergeIncidents(serverItems, localItems) {
   (localItems || []).forEach(item => map.set(keyOf(item), item));
   (serverItems || []).forEach(item => {
     const k = keyOf(item);
-    const prev = map.get(k) || {};
-    map.set(k, { ...prev, ...item });
+    map.set(k, { ...(map.get(k) || {}), ...item });
   });
   return Array.from(map.values());
 }
@@ -57,13 +56,12 @@ function mergeIncidents(serverItems, localItems) {
 function recordSubmittedIncident(record) {
   restoreDemoStorage();
   const key = String(record.code || record.id);
-  localFallbackIncidents = [
+  window.localFallbackIncidents = [
     record,
-    ...localFallbackIncidents.filter(i => String(i.code || i.id) !== key)
+    ...window.localFallbackIncidents.filter(i => String(i.code || i.id) !== key)
   ];
   saveDemoStorage();
 }
-
 window.recordSubmittedIncident = recordSubmittedIncident;
 
 function renderHistoryRows(items) {
@@ -99,9 +97,8 @@ async function loadMeta() {
 async function decide(id, decision) {
   const idStr = String(id);
   const mappedStatus = decision === "DISPATCH" ? "DISPATCHED" : "REJECTED";
-
   if (!/^\d+$/.test(idStr)) {
-    localFallbackIncidents = localFallbackIncidents.map(i =>
+    window.localFallbackIncidents = window.localFallbackIncidents.map(i =>
       String(i.id) === idStr
         ? { ...i, status: mappedStatus, unit: decision === "DISPATCH" ? "Rescue 1122 Active" : "Rejected" }
         : i
@@ -110,7 +107,6 @@ async function decide(id, decision) {
     await refreshAll();
     return;
   }
-
   try {
     await fetch(`/api/v1/incidents/${encodeURIComponent(idStr)}/decide`, {
       method: "POST",
@@ -122,9 +118,7 @@ async function decide(id, decision) {
 }
 
 async function releaseUnit(unitName) {
-  try {
-    await fetch(`/api/v1/units/${encodeURIComponent(unitName)}/release`, { method: "POST" });
-  } catch (_) {}
+  try { await fetch(`/api/v1/units/${encodeURIComponent(unitName)}/release`, { method: "POST" }); } catch (_) {}
   await refreshUnits();
 }
 
@@ -135,23 +129,13 @@ async function refreshUnits() {
     const data = await res.json();
     const items = data.items || [];
     const avail = items.filter(u => u.status === "AVAILABLE").length;
-
     setText("kUnits", `${avail}/${items.length}`);
-
     const grid = document.getElementById("unitGrid");
     if (!grid) return;
     grid.innerHTML = items.map(u => `
       <div class="unit-item">
-        <div>
-          <div class="unit-name">${u.unit_name}</div>
-          <div class="muted">${u.assigned_code ? `Assigned to ${u.assigned_code}` : "Ready at station"}</div>
-        </div>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <span class="badge ${u.status === "AVAILABLE" ? "b-avail" : "b-busy"}">${u.status}</span>
-          ${u.status === "DEPLOYED"
-            ? `<button class="btn btn-outline btn-sm" onclick="releaseUnit('${String(u.unit_name).replace(/'/g, "\\'")}')">Release</button>`
-            : ""}
-        </div>
+        <div><div class="unit-name">${u.unit_name}</div><div class="muted">${u.assigned_code ? `Assigned to ${u.assigned_code}` : "Ready"}</div></div>
+        <span class="badge ${u.status === "AVAILABLE" ? "b-avail" : "b-busy"}">${u.status}</span>
       </div>
     `).join("");
   } catch (_) {}
@@ -175,20 +159,18 @@ async function refreshIncidents(speakNew = false) {
     }
   } catch (_) {}
 
-  let items = mergeIncidents(serverItems, localFallbackIncidents);
-  if (currentFilter && currentFilter !== "ALL") {
-    items = items.filter(i => String(i.status || "").toUpperCase() === currentFilter.toUpperCase());
+  let items = mergeIncidents(serverItems, window.localFallbackIncidents);
+  const statusFilterEl = document.getElementById("status-filter");
+  const statusVal = statusFilterEl ? statusFilterEl.value : currentFilter;
+  if (statusVal && statusVal !== "ALL") {
+    items = items.filter(i => String(i.status || "").toUpperCase() === statusVal.toUpperCase());
   }
   window.lastIncidents = items;
 
   const upper = (x) => String(x.status || "").toUpperCase();
-  const pendingLocal = items.filter(i => upper(i).includes("PENDING")).length;
-  const dispatchedLocal = items.filter(i => upper(i) === "DISPATCHED").length;
-  const rejectedLocal = items.filter(i => upper(i) === "REJECTED").length;
-
-  const pCount = Math.max(serverCounts.pending_count, pendingLocal);
-  const dCount = Math.max(serverCounts.dispatched_count, dispatchedLocal);
-  const rCount = Math.max(serverCounts.rejected_count, rejectedLocal);
+  const pCount = Math.max(serverCounts.pending_count, items.filter(i => upper(i).includes("PENDING")).length);
+  const dCount = Math.max(serverCounts.dispatched_count, items.filter(i => upper(i) === "DISPATCHED").length);
+  const rCount = Math.max(serverCounts.rejected_count, items.filter(i => upper(i) === "REJECTED").length);
 
   setText("kPending", pCount);
   setText("kDispatched", dCount);
@@ -202,51 +184,14 @@ async function refreshIncidents(speakNew = false) {
 
   const q = document.getElementById("approvalQueue");
   if (q) {
-    let serverPending = [];
-    try {
-      const pRes = await fetch("/api/v1/incidents?status=PENDING_APPROVAL", { cache: "no-store" });
-      if (pRes.ok) {
-        const pData = await pRes.json();
-        serverPending = pData.items || [];
-      }
-    } catch (_) {}
-
-    const pending = mergeIncidents(
-      serverPending,
-      localFallbackIncidents.filter(i => upper(i).includes("PENDING"))
-    );
-
-    if (!pending.length) {
-      q.innerHTML = `<p class="muted">All clear. No pending incidents awaiting operator approval.</p>`;
-    } else {
-      if (speakNew && pending[0].code !== lastSpokenCode) {
-        lastSpokenCode = pending[0].code;
-        window.RescueDeskVoice?.speakText(pending[0].approval_prompt);
-      }
-      q.innerHTML = pending.map(item => `
-        <div class="approval-card ${item.is_authentic === false ? "flagged" : ""}">
-          <div class="approval-top">
-            <div>
-              <strong>${item.code || item.id}</strong> · ${item.zone || item.location || "Pakistan"} · <span class="muted">${item.source || "Voice/Web"}</span><br/>
-              <span class="badge ${sevClass(item.severity)}">${item.severity || "P2"}</span>
-              <span class="badge ${item.is_authentic === false ? "b-flag" : "b-auth"}">${item.is_authentic === false ? "Low Authenticity" : "Verified"} (${item.authenticity_pct ?? 85}%)</span>
-            </div>
-            ${item.image_url ? `<img src="${item.image_url}" class="thumb" alt="evidence" />` : ""}
-          </div>
-          <div class="approval-prompt">${item.approval_prompt || item.description || ""}</div>
-          <div class="agent-steps">
-            ${(item.agent_trace || []).map(s => `<div class="step"><strong>${s.agent}</strong>${s.summary}</div>`).join("")}
-          </div>
-          <div class="approval-actions">
-            <button class="btn btn-teal btn-sm" onclick="decide('${item.id}', 'DISPATCH')">Yes, Dispatch ${item.recommended_unit || item.unit || "Unit"}</button>
-            <button class="btn btn-danger btn-sm" onclick="decide('${item.id}', 'REJECT')">No, Reject Report</button>
-            ${item.approval_prompt
-              ? `<button class="btn btn-outline btn-sm" onclick="window.RescueDeskVoice?.speakText('${String(item.approval_prompt).replace(/'/g, "\\'")}')">Replay Audio</button>`
-              : ""}
-          </div>
-        </div>
-      `).join("");
+    const pending = items.filter(i => upper(i).includes("PENDING"));
+    if (speakNew && pending[0]?.code && pending[0].code !== lastSpokenCode) {
+      lastSpokenCode = pending[0].code;
+      window.RescueDeskVoice?.speakText(pending[0].approval_prompt);
     }
+    q.innerHTML = pending.length
+      ? pending.map(item => `<div class="feed-item"><strong>${item.code || item.id}</strong> · ${item.zone || item.location || "Pakistan"}</div>`).join("")
+      : `<div class="feed-item" style="color:var(--muted);">No pending incidents.</div>`;
   }
 
   applySearchFilter();
@@ -258,16 +203,11 @@ function applySearchFilter() {
   const filtered = !q
     ? source
     : source.filter(i =>
-        [
-          i.id, i.code, i.hazard, i.hazard_type, i.location,
-          i.zone, i.city, i.status, i.unit, i.recommended_unit
-        ].some(v => String(v || "").toLowerCase().includes(q))
+        [i.id, i.code, i.hazard, i.hazard_type, i.location, i.zone, i.city, i.status, i.unit, i.recommended_unit]
+          .some(v => String(v || "").toLowerCase().includes(q))
       );
-
   renderHistoryRows(filtered);
-  if (typeof renderTableAndMap === "function") {
-    renderTableAndMap(filtered);
-  }
+  if (typeof renderTableAndMap === "function") renderTableAndMap(filtered);
 }
 
 async function loadNotifications() {
@@ -277,19 +217,11 @@ async function loadNotifications() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     setText("notif-count", data.unread_count ?? 0);
-
     if (!list) return;
     const items = data.items || [];
-    if (!items.length) {
-      list.innerHTML = `<div style="color:var(--muted);">No new alerts yet. Submit an emergency to trigger an alert.</div>`;
-      return;
-    }
-    list.innerHTML = items.map(n => `
-      <div class="agent-step" style="border-left-color:${n.is_read ? "#cbd5e1" : "var(--red,#dc2626)"};">
-        <b>${n.title}</b> (${n.severity}) — <span style="color:var(--muted);">${n.created_at}</span><br>
-        ${n.message}
-      </div>
-    `).join("");
+    list.innerHTML = items.length
+      ? items.map(n => `<div class="feed-item" style="border-left-color:${n.is_read ? "#475569" : "var(--red)"};"><b>${n.title}</b> (${n.severity}) — <span style="color:var(--muted);">${n.created_at}</span><br>${n.message}</div>`).join("")
+      : `<div style="color:var(--muted);">No new alerts yet.</div>`;
   } catch (_) {
     if (list) list.innerHTML = `<div style="color:var(--muted);">No alerts loaded right now.</div>`;
   }
@@ -298,9 +230,9 @@ async function loadNotifications() {
 function toggleNotifications() {
   const p = document.getElementById("notif-panel");
   if (!p) return;
-  const isHidden = window.getComputedStyle(p).display === "none";
-  p.style.display = isHidden ? "block" : "none";
-  if (isHidden) {
+  const hidden = window.getComputedStyle(p).display === "none";
+  p.style.display = hidden ? "block" : "none";
+  if (hidden) {
     loadNotifications();
     p.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
@@ -317,18 +249,12 @@ async function loadFeedback() {
     if (!res.ok) return;
     const data = await res.json();
     setText("fb-stats", `Avg: ${data.avg_rating ?? 0}/5 • On-Time: ${data.on_time_pct ?? 0}%`);
-
     const box = document.getElementById("fb-list");
     if (!box) return;
     const items = data.items || [];
     box.innerHTML = items.length
-      ? items.slice(0, 5).map(f => `
-          <div class="agent-step">
-            <b>#${f.incident_id || "General"}</b> — ⭐ ${f.rating}/5 (${f.on_time ? "Timely" : "Delayed"})<br>
-            ${f.comment || "No comment"}
-          </div>
-        `).join("")
-      : `<div class="muted">No feedback submitted yet.</div>`;
+      ? items.slice(0, 5).map(f => `<div class="feed-item"><b>#${f.incident_id || "General"}</b> — ⭐ ${f.rating}/5 (${f.on_time ? "Timely" : "Delayed"})<br>${f.comment || ""}</div>`).join("")
+      : `<div style="color:var(--muted);">No feedback yet.</div>`;
   } catch (_) {}
 }
 
@@ -338,19 +264,16 @@ async function submitFeedback(e) {
   const rating = Number(document.getElementById("fb-rating")?.value || 5);
   const on_time = document.getElementById("fb-ontime")?.value === "true";
   const comment = document.getElementById("fb-comment")?.value.trim() || "";
-
   const res = await fetch(`/api/v1/incidents/${encodeURIComponent(incId)}/feedback`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ rating, on_time, comment })
   });
   if (res.ok) {
-    if (typeof showToast === "function") showToast("Feedback saved!");
-    const commentEl = document.getElementById("fb-comment");
-    if (commentEl) commentEl.value = "";
+    if (typeof showToast === "function") showToast("Feedback saved");
+    const cEl = document.getElementById("fb-comment");
+    if (cEl) cEl.value = "";
     loadFeedback();
-  } else if (typeof showToast === "function") {
-    showToast("Could not save feedback");
   }
 }
 
@@ -359,9 +282,9 @@ function renderAdminContacts(items) {
   if (!el) return;
   const rows = Array.isArray(items) && items.length ? items : FALLBACK_CONTACTS;
   el.innerHTML = rows.map(c => `
-    <div class="agent-step">
-      <b>${c.name || "Duty Officer"}</b> — <span style="color:var(--teal,#0d9488);font-weight:700;">${c.phone || "1122"}</span><br>
-      Shift: ${c.shift || "24/7"} • Channel: ${c.channel || "Phone"}
+    <div class="feed-item">
+      <b>${c.name || "Duty Officer"}</b> — <span style="color:#5eead4;font-weight:700;">${c.phone || "1122"}</span><br>
+      <span style="color:var(--muted);">${c.shift || "24/7"} • ${c.channel || "Phone"}</span>
     </div>
   `).join("");
 }
@@ -379,75 +302,15 @@ async function loadAdminContacts() {
     if (apiItems.length) renderAdminContacts(apiItems);
   } catch (_) {}
 }
-
 window.loadAdminContacts = loadAdminContacts;
 
 async function refreshAll(speakNew = false) {
-  await Promise.all([
-    refreshUnits(),
-    refreshIncidents(speakNew),
-    loadNotifications(),
-    loadFeedback(),
-    loadAdminContacts()
-  ]);
+  await Promise.all([refreshUnits(), refreshIncidents(speakNew), loadNotifications(), loadFeedback(), loadAdminContacts()]);
 }
-
-document.querySelectorAll(".chip").forEach(chip => {
-  chip.addEventListener("click", () => {
-    document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
-    chip.classList.add("active");
-    currentFilter = chip.dataset.filter;
-    refreshIncidents(false);
-  });
-});
-
-document.getElementById("incidentForm")?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const btn = document.getElementById("submitBtn");
-  const dup = document.getElementById("dupAlert");
-  if (dup) dup.style.display = "none";
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = "Agents Analyzing...";
-  }
-  const fd = new FormData(e.target);
-  try {
-    const res = await fetch("/api/v1/incidents", { method: "POST", body: fd });
-    const data = await res.json();
-    if (data.duplicate && dup) {
-      dup.textContent = data.message;
-      dup.style.display = "block";
-    } else {
-      if (data && (data.id || data.code)) {
-        recordSubmittedIncident({
-          ...data,
-          zone: data.zone || fd.get("zone") || "Pakistan",
-          source: data.source || fd.get("source") || "Dashboard",
-          status: data.status || "PENDING_APPROVAL",
-          created_at: data.created_at || new Date().toISOString().slice(0, 16).replace("T", " ")
-        });
-      }
-      await refreshAll(true);
-    }
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = "Run AI Agents & Notify Operator";
-    }
-  }
-});
-
-document.getElementById("logoutBtn")?.addEventListener("click", async () => {
-  await fetch("/api/v1/auth/logout", { method: "POST" }).catch(() => {});
-  window.location.href = "/login";
-});
 
 document.addEventListener("click", (e) => {
   if (e.target.closest('[data-section="sec-reports"]')) {
-    setTimeout(() => {
-      loadAdminContacts();
-      loadFeedback();
-    }, 50);
+    setTimeout(() => { loadAdminContacts(); loadFeedback(); }, 50);
   }
 });
 
