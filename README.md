@@ -1,15 +1,16 @@
 <div align="center">
 
-# 🚨 RescueDesk v4
-### Unified Agentic Emergency Command & Dispatch System
+# 🚨 RescueDesk AI
+### Multi-Agent Emergency Verification & Geo-Dispatch Platform
 
-[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Leaflet](https://img.shields.io/badge/Leaflet-Interactive_Map-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com)
-[![Voice AI](https://img.shields.io/badge/Voice_Agent-Urdu_%7C_English-0F172A?style=for-the-badge)](#-key-features)
+![Version](https://img.shields.io/badge/version-4.1.0-0d9488?style=for-the-badge)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
+![Leaflet](https://img.shields.io/badge/Leaflet-199900?style=for-the-badge&logo=leaflet&logoColor=white)
 
-An AI-assisted emergency triage, verification, and dispatch dashboard built for **Pakistan**.  
-Combines **Voice Intake (Urdu/English)**, **Rule-Based Authenticity Scoring**, **Live Geospatial Mapping**, and **Human-in-the-Loop (HITL)** operator approvals.
+**Automated emergency triaging with human-in-the-loop (HITL) dispatch for Pakistan.**  
+Web Forms • Voice Agent (Urdu/English) • SMS Alerts • Proximity Station Routing
 
 </div>
 
@@ -17,28 +18,31 @@ Combines **Voice Intake (Urdu/English)**, **Rule-Based Authenticity Scoring**, *
 
 ## ✨ Key Features
 
-| Module | What It Does |
-| :--- | :--- |
-| 🎙️ **Live Voice Agent** | Captures Urdu (`ur-PK`) & English (`en-US`) speech, detects hazard/city, auto-fills the form, and replies via Text-to-Speech. |
-| 🛡️ **Authenticity Engine** | Scores incoming reports as `LIKELY_TRUE`, `NEEDS_REVIEW`, or `LIKELY_FAKE` using coordinates, detail quality, and prank-keyword checks. |
-| 🗺️ **Pakistan Incident Map** | Interactive Leaflet map with color-coded hazard markers (**Fire, Flood, Accident, Earthquake, Medical, Security**) and click-to-capture coordinates. |
-| 🚒 **Proximity Dispatch** | Calculates nearest **Fire, Police & Hospital** units and draws dotted response route lines with distance and ETA. |
-| 👤 **HITL Approval Queue** | Keeps final **Dispatch / Reject** control with the human operator before deploying units. |
-| 🔔 **Alerts & Search** | Global header search bar and toggleable admin notification panel accessible from any tab. |
-| 📊 **Reports & Logs** | Daily / Weekly / Monthly filtering, CSV export, **User Feedback**, and **Admin Escalation Contacts** scoped cleanly inside the Reports tab. |
+- **🔐 Unified Single-Card Role Auth:** One clean sign-in/sign-up card with **Admin (Operator)** and **Reporter** role switching + **Sign In / Sign Up** tabs. Secured with **PBKDF2-HMAC-SHA256** and **24-hour HTTP-only session cookies**.
+- **🎙 Emergency Voice Agent:** Supports live browser speech recognition (`ur-PK` / `en-US`), automatic hazard extraction, form pre-fill, and optional voice reply.
+- **🗺 Interactive Geo-Command Map:** Color-coded markers for Flood, Fire, Accident, Earthquake, Medical, and Security across major Pakistani cities (Islamabad, Rawalpindi, Lahore, Karachi, Peshawar, Multan, Quetta) with **dotted routing lines** to the nearest stations.
+- **🤖 Multi-Agent AI Pipeline:** Evaluates report authenticity, predicts severity (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`), checks duplicates (**10-minute guard**), and recommends the nearest rescue unit.
+- **⚡ HITL Approval Queue & Unit Lifecycle:** Operators review pending alerts to **Dispatch**, **Reject**, or **Mark Resolved** with automatic unit status updates (`DEPLOYED` → `AVAILABLE`).
+- **📊 Live Analytics & Export:** Animated KPI cards, hazard donut chart, channel/status bar charts, global search (`/`), and one-click **CSV Audit Export**.
+- **🛡 Media & API Guards:** Upload extension whitelist (`.jpg`, `.jpeg`, `.png`, `.webp`, `.mp4`, `.webm`, `.mov`), UUID filename renaming, and safe JSON trace parsing.
+- **🌙 Dark / Light Mode:** High-contrast dashboard theme persisted across reloads.
 
 ---
 
-## 🏗️ Project Structure
+## 🏗 System Architecture
 
 ```text
-rescuedesk_v4/
-├── app/
-│   ├── main.py                  # FastAPI backend & API routes
-│   ├── static/
-│   │   └── js/
-│   │       └── app.js           # Client state, search, alerts, feedback, contacts & demo merge
-│   └── templates/
-│       └── dashboard.html       # Unified command center UI & Leaflet map
-├── PRD.md                       # Product Requirements Document
-└── README.md
+[ Citizen / Caller / SMS ]
+          │
+          ▼
+[ Web Dashboard / Voice Agent / Upload ]
+          │
+          ▼
+[ FastAPI Backend (app/main.py) ]
+          ├──► Auth & RBAC (PBKDF2 + 24h Sessions)
+          ├──► Duplicate Guard (10-min window)
+          ├──► AI Multi-Agent Pipeline (Severity + Authenticity)
+          └──► Geo-Dispatch Engine (Haversine Distance)
+          │
+          ▼
+[ SQLite Database + Uploads ] ──► [ Operator HITL Queue & Leaflet Map ]
