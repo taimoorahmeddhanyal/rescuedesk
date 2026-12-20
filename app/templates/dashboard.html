@@ -43,8 +43,60 @@
     ::-webkit-scrollbar { width:9px; height:9px; } ::-webkit-scrollbar-thumb { background:var(--border); border-radius:9px; }
     button { font-family:inherit; }
 
+    /* ================= AUTH (Admin + Reporter sections) ================= */
+    .auth-shell { min-height:100vh; display:grid; grid-template-columns:1.1fr .9fr; position:relative; overflow:hidden; background:var(--bg); }
+    @media (max-width:920px){ .auth-shell{ grid-template-columns:1fr; } .auth-left{ display:none !important; } }
+    .aurora { position:absolute; inset:0; overflow:hidden; z-index:0; }
+    .aurora i { position:absolute; border-radius:50%; filter:blur(90px); opacity:.55; animation:float 16s ease-in-out infinite; }
+    .aurora i:nth-child(1){ width:520px;height:520px;background:#0d9488; left:-120px; bottom:-140px; }
+    .aurora i:nth-child(2){ width:440px;height:440px;background:#0284c7; left:30%; top:-140px; animation-delay:-5s; }
+    .aurora i:nth-child(3){ width:380px;height:380px;background:#7c3aed; right:-100px; bottom:10%; animation-delay:-9s; opacity:.35; }
+    @keyframes float { 0%,100%{ transform:translate(0,0) scale(1);} 50%{ transform:translate(40px,-30px) scale(1.12);} }
+    .auth-left { position:relative; z-index:1; padding:44px 54px; color:#f8fafc; display:flex; flex-direction:column; justify-content:space-between; gap:28px; background:linear-gradient(155deg,#06101c 0%, rgba(8,30,46,.55) 100%); }
+    .auth-brand { display:flex; align-items:center; gap:12px; font-weight:800; font-size:17px; letter-spacing:-.01em; }
+    .auth-brand-box { width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,#14b8a6,#0284c7); display:grid; place-items:center; font-weight:800; color:#fff; box-shadow:0 8px 24px rgba(20,184,166,.45); }
+    .auth-left h1 { margin:0 0 16px; font-size:clamp(32px,3.6vw,50px); line-height:1.1; letter-spacing:-.03em; font-weight:800; }
+    .grad-text { background:linear-gradient(90deg,#5eead4,#38bdf8 60%,#a78bfa); -webkit-background-clip:text; background-clip:text; color:transparent; }
+    .auth-left p { margin:0; max-width:500px; font-size:15px; line-height:1.7; color:rgba(226,236,248,.86); }
+    .auth-pills-hero { display:flex; gap:9px; flex-wrap:wrap; margin-top:24px; }
+    .auth-pills-hero span { font-size:12.5px; font-weight:600; padding:7px 13px; border-radius:999px; background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.18); backdrop-filter:blur(8px); }
+    .hero-stats { display:flex; gap:26px; margin-top:34px; }
+    .hero-stat b { display:block; font-size:28px; font-weight:800; }
+    .hero-stat span { font-size:12px; color:rgba(203,213,225,.85); text-transform:uppercase; letter-spacing:.06em; }
+    .auth-foot { font-size:12px; color:rgba(203,213,225,.8); }
+    .auth-right { position:relative; z-index:1; display:flex; align-items:center; justify-content:center; padding:32px 24px; }
+    .auth-card { width:100%; max-width:460px; padding:30px 28px; border-radius:24px; background:var(--surface); border:1px solid var(--border); backdrop-filter:blur(22px); box-shadow:var(--shadow); animation:rise .7s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes rise { from{ opacity:0; transform:translateY(26px) scale(.98);} to{ opacity:1; transform:none;} }
+    .auth-card h2 { margin:0 0 6px; font-size:26px; font-weight:800; letter-spacing:-.02em; }
+    .auth-sub { margin:0 0 18px; font-size:13.5px; color:var(--muted); line-height:1.5; }
+    .role-switch { position:relative; display:grid; grid-template-columns:1fr 1fr; padding:4px; border-radius:14px; background:var(--input-bg); border:1px solid var(--border); margin-bottom:16px; }
+    .role-slider { position:absolute; top:4px; bottom:4px; left:4px; width:calc(50% - 4px); border-radius:10px; background:linear-gradient(135deg,#0d9488,#0284c7); box-shadow:0 6px 18px var(--glow); transition:transform .35s cubic-bezier(.3,1.2,.4,1); }
+    .role-switch.reporter .role-slider { transform:translateX(100%); }
+    .role-btn { position:relative; z-index:1; padding:10px; border:none; background:transparent; color:var(--muted); font-size:13px; font-weight:700; cursor:pointer; transition:color .25s; }
+    .role-btn.active { color:#fff; }
+    .auth-sections { display:grid; gap:14px; }
+    .auth-section-box { padding:16px; border-radius:16px; border:1px solid var(--border); background:var(--surface-soft); transition:border-color .25s, box-shadow .25s, opacity .25s; }
+    .auth-section-box.active-section { border-color:var(--border-strong); box-shadow:0 0 0 3px var(--accent-soft); }
+    .auth-section-box:not(.active-section) { opacity:.82; }
+    .auth-section-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; }
+    .auth-section-head h3 { margin:0; font-size:15px; font-weight:800; }
+    .auth-badge { font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px; background:var(--accent-soft); color:var(--accent); }
+    .auth-mode-row { display:flex; justify-content:space-between; align-items:center; margin-top:10px; font-size:12.5px; color:var(--muted); }
+    .link-btn { border:none; background:transparent; color:var(--accent); font-weight:700; cursor:pointer; padding:0; font-size:12.5px; }
+    .link-btn:hover { text-decoration:underline; }
+    .field { margin-bottom:12px; }
+    .field label { display:block; font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
+    .pass-wrap { position:relative; }
+    .pass-toggle { position:absolute; right:12px; top:50%; transform:translateY(-50%); border:none; background:transparent; color:var(--muted); font-size:12px; font-weight:700; cursor:pointer; }
+    .auth-submit { width:100%; padding:12px 16px; border-radius:13px; border:none; background:linear-gradient(135deg,#0d9488,#0284c7); color:#fff; font-size:14px; font-weight:700; cursor:pointer; margin-top:4px; box-shadow:0 10px 26px var(--glow); transition:transform .2s, box-shadow .2s, filter .2s; }
+    .auth-submit:hover { transform:translateY(-2px); filter:brightness(1.08); box-shadow:0 14px 32px var(--glow); }
+    .auth-submit:active { transform:translateY(0) scale(.99); }
+    .demo-box { margin-top:16px; padding:13px 14px; border-radius:14px; border:1px dashed var(--border); background:var(--surface-soft); font-size:12px; color:var(--muted); line-height:1.7; }
+    .demo-actions { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+    .shake { animation:shake .4s; } @keyframes shake { 20%,60%{ transform:translateX(-7px);} 40%,80%{ transform:translateX(7px);} }
+
     /* ================= WORKSPACE ================= */
-    #app-shell { display:block; position:relative; min-height:100vh; }
+    #app-shell { display:none; position:relative; min-height:100vh; }
     #app-shell::before { content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
       background:radial-gradient(900px 500px at 10% -10%, rgba(20,184,166,.14), transparent 60%), radial-gradient(800px 500px at 100% 0%, rgba(14,165,233,.12), transparent 60%), radial-gradient(700px 500px at 50% 110%, rgba(139,92,246,.10), transparent 60%); }
     .topbar { position:sticky; top:0; z-index:1400; background:var(--surface); backdrop-filter:blur(18px); border-bottom:1px solid var(--border); padding:12px 24px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
@@ -202,7 +254,95 @@
 </head>
 <body>
 
-  <!-- ================= WORKSPACE (DIRECT ENTRY, NO LOGIN SCREEN) ================= -->
+  <!-- ================= LOGIN PAGE (Sign in by Admin + Sign in by Reporter) ================= -->
+  <div class="auth-shell" id="auth-shell">
+    <div class="aurora"><i></i><i></i><i></i></div>
+
+    <div class="auth-left">
+      <div>
+        <div class="auth-brand"><div class="auth-brand-box">R</div><span>RescueDesk AI</span></div>
+        <div style="margin-top:80px;">
+          <h1>Automated emergency verification with <span class="grad-text">human-in-the-loop</span> dispatch.</h1>
+          <p>Incoming calls, SMS alerts, field notes, and uploaded photos or videos are analyzed by coordinated AI agents. Operators review one clear notification to dispatch or reject.</p>
+          <div class="auth-pills-hero"><span>🛰 Dotted Station Routing</span><span>📞 Web / Call / SMS Intake</span><span>🌙 High-Contrast Dark Mode</span></div>
+          <div class="hero-stats">
+            <div class="hero-stat"><b data-count="6">0</b><span>Stations</span></div>
+            <div class="hero-stat"><b data-count="3">0</b><span>Intake channels</span></div>
+            <div class="hero-stat"><b data-count="24">0</b><span>7 · Monitoring</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="auth-foot">FastAPI &bull; scikit-learn &bull; Multi-Agent Pipeline &bull; SQLite</div>
+    </div>
+
+    <div class="auth-right">
+      <div class="auth-card" id="auth-card">
+        <h2 id="auth-heading">RescueDesk Sign In</h2>
+        <p class="auth-sub" id="auth-sub">Choose your portal below: sign in as Admin (Operator) or as Reporter.</p>
+
+        <div class="role-switch" id="role-switch">
+          <div class="role-slider"></div>
+          <button type="button" class="role-btn active" id="role-operator-btn" onclick="selectLoginRole('OPERATOR')">🛡 Sign in by Admin</button>
+          <button type="button" class="role-btn" id="role-reporter-btn" onclick="selectLoginRole('REPORTER')">📣 Sign in by Reporter</button>
+        </div>
+
+        <div class="auth-sections">
+          <!-- SECTION 1: SIGN IN BY ADMIN -->
+          <div class="auth-section-box active-section" id="admin-login-section" onclick="selectLoginRole('OPERATOR')">
+            <div class="auth-section-head">
+              <h3>Sign in by Admin</h3>
+              <span class="auth-badge">OPERATOR</span>
+            </div>
+            <form id="admin-signin-form" onsubmit="handleRoleSignIn(event, 'OPERATOR')">
+              <div class="field"><label for="admin-username">Admin Username / Email</label><input id="admin-username" type="text" value="admin" autocomplete="username" required /></div>
+              <div class="field"><label for="admin-password">Password</label>
+                <div class="pass-wrap"><input id="admin-password" type="password" value="rescue123" autocomplete="current-password" required /><button type="button" class="pass-toggle" onclick="togglePassVisibility('admin-password', this)">Show</button></div>
+              </div>
+              <button type="submit" class="auth-submit">Sign in by Admin →</button>
+            </form>
+          </div>
+
+          <!-- SECTION 2: SIGN IN BY REPORTER -->
+          <div class="auth-section-box" id="reporter-login-section" onclick="selectLoginRole('REPORTER')">
+            <div class="auth-section-head">
+              <h3>Sign in by Reporter</h3>
+              <span class="auth-badge">REPORTER</span>
+            </div>
+            <form id="reporter-signin-form" onsubmit="handleRoleSignIn(event, 'REPORTER')">
+              <div class="field"><label for="reporter-username">Reporter Email / Username</label><input id="reporter-username" type="text" value="reporter@rescuedesk.pk" autocomplete="username" required /></div>
+              <div class="field"><label for="reporter-password">Password</label>
+                <div class="pass-wrap"><input id="reporter-password" type="password" value="user123" autocomplete="current-password" required /><button type="button" class="pass-toggle" onclick="togglePassVisibility('reporter-password', this)">Show</button></div>
+              </div>
+              <button type="submit" class="auth-submit">Sign in by Reporter →</button>
+            </form>
+
+            <form id="signup-form" style="display:none; margin-top:10px;" onsubmit="handleSignUp(event)">
+              <div class="field"><label for="signup-name">Full Name</label><input id="signup-name" required /></div>
+              <div class="field"><label for="signup-email">Email</label><input id="signup-email" type="email" required /></div>
+              <div class="field"><label for="signup-password">Password</label><input id="signup-password" type="password" minlength="6" required /></div>
+              <button type="submit" class="auth-submit">Register Reporter →</button>
+            </form>
+
+            <div class="auth-mode-row">
+              <span id="auth-mode-label">New citizen reporter?</span>
+              <button type="button" class="link-btn" id="auth-mode-toggle" onclick="event.stopPropagation(); toggleAuthMode()">Create Reporter Account</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="demo-box" id="demo-creds-box">
+          <b>Default Demo Credentials:</b><br />
+          Admin (Operator): <b>admin</b> / <b>rescue123</b><br />Reporter: <b>reporter@rescuedesk.pk</b> / <b>user123</b>
+          <div class="demo-actions">
+            <button type="button" class="btn btn-sm" onclick="selectLoginRole('OPERATOR')">Focus Admin</button>
+            <button type="button" class="btn btn-sm" onclick="selectLoginRole('REPORTER')">Focus Reporter</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= WORKSPACE ================= -->
   <div id="app-shell">
     <header class="topbar">
       <div class="brand">
@@ -228,8 +368,7 @@
             <button class="menu-item operator-only" type="button" onclick="exportCSV();closeDotsMenu();">⬇ Export CSV</button>
             <button class="menu-item" type="button" onclick="syncFromStore();closeDotsMenu();">🔄 Sync / Snapshot</button>
             <div class="menu-divider"></div>
-            <button class="menu-item" type="button" onclick="switchRoleView('REPORTER');closeDotsMenu();">📣 Switch to Reporter View</button>
-            <button class="menu-item" type="button" onclick="switchRoleView('OPERATOR');closeDotsMenu();">🛡 Switch to Operator View</button>
+            <button class="menu-item danger" type="button" onclick="handleLogout()">⏻ Logout</button>
           </div>
         </div>
       </div>
@@ -456,7 +595,7 @@
 
     let currentUser = null, incidents = [], incidentStore = new Map(), highlightedId = null, attachedMedia = null;
     let voiceRecognition = null, voiceCallActive = false, pkMap = null, markerLayer = null, routeLayer = null;
-    let periodFilter = "all", lastPendingCount = 0, clockTimer = null;
+    let authMode = "signin", periodFilter = "all", loginRole = "OPERATOR", lastPendingCount = 0, clockTimer = null;
     let readNotifIds = new Set();
 
     const $ = id => document.getElementById(id);
@@ -478,15 +617,55 @@
     const toggleDotsMenu = () => $("dots-dropdown").classList.toggle("open");
     const closeDotsMenu = () => $("dots-dropdown").classList.remove("open");
 
-    function switchRoleView(role) {
-      currentUser = role === "REPORTER"
-        ? { name:"Field Reporter", email:"reporter@rescuedesk.pk", role:"REPORTER" }
-        : { name:"Rescue Operator", email:"admin", role:"OPERATOR" };
-      localStorage.setItem(STORE_SESSION, JSON.stringify(currentUser));
-      bootPortal();
-      showToast(`Switched to ${role}`);
+    /* ---------- AUTH ---------- */
+    function selectLoginRole(role) {
+      loginRole = role;
+      $("role-switch").classList.toggle("reporter", role === "REPORTER");
+      $("role-operator-btn").classList.toggle("active", role === "OPERATOR");
+      $("role-reporter-btn").classList.toggle("active", role === "REPORTER");
+      $("admin-login-section").classList.toggle("active-section", role === "OPERATOR");
+      $("reporter-login-section").classList.toggle("active-section", role === "REPORTER");
+      if (role === "OPERATOR") $("admin-username").focus();
+      else if (authMode === "signin") $("reporter-username").focus();
     }
+    function toggleAuthMode() {
+      selectLoginRole("REPORTER");
+      authMode = authMode === "signin" ? "signup" : "signin";
+      $("reporter-signin-form").style.display = authMode === "signin" ? "block" : "none";
+      $("signup-form").style.display = authMode === "signup" ? "block" : "none";
+      $("auth-mode-label").textContent = authMode === "signin" ? "New citizen reporter?" : "Already have a reporter account?";
+      $("auth-mode-toggle").textContent = authMode === "signin" ? "Create Reporter Account" : "Back to Reporter Sign In";
+    }
+    function togglePassVisibility(inputId, btn) {
+      const i = $(inputId);
+      const show = i.type === "password";
+      i.type = show ? "text" : "password";
+      btn.textContent = show ? "Hide" : "Show";
+    }
+    function authError(msg) { showToast(msg, true); const c = $("auth-card"); c.classList.remove("shake"); void c.offsetWidth; c.classList.add("shake"); }
 
+    function handleRoleSignIn(e, expectedRole) {
+      e.preventDefault();
+      selectLoginRole(expectedRole);
+      const u = (expectedRole === "OPERATOR" ? $("admin-username").value : $("reporter-username").value).trim().toLowerCase();
+      const p = (expectedRole === "OPERATOR" ? $("admin-password").value : $("reporter-password").value);
+      const found = getUsers().find(x => x.email.toLowerCase() === u && x.password === p);
+      if (!found) return authError("Invalid credentials");
+      if (found.role !== expectedRole) return authError(`This account is ${found.role.toLowerCase()} — use the other section`);
+      currentUser = found; localStorage.setItem(STORE_SESSION, JSON.stringify(found)); bootPortal();
+    }
+    function handleSignUp(e) {
+      e.preventDefault();
+      const users = getUsers(), email = $("signup-email").value.trim().toLowerCase();
+      if (users.some(x => x.email.toLowerCase() === email)) return authError("Account already exists");
+      const u = { name:$("signup-name").value.trim(), email, password:$("signup-password").value, role:"REPORTER" };
+      users.push(u); localStorage.setItem(STORE_USERS, JSON.stringify(users));
+      currentUser = u; localStorage.setItem(STORE_SESSION, JSON.stringify(u)); showToast("Reporter account created"); bootPortal();
+    }
+    function handleLogout() {
+      localStorage.removeItem(STORE_SESSION); currentUser = null; closeDotsMenu(); clearInterval(clockTimer);
+      $("app-shell").style.display = "none"; $("auth-shell").style.display = "grid";
+    }
     function createUserAccount(e) {
       e.preventDefault();
       if (currentUser?.role !== "OPERATOR") return;
@@ -511,7 +690,7 @@
 
     /* ---------- BOOT ---------- */
     function bootPortal() {
-      $("app-shell").style.display = "block"; applySavedTheme();
+      $("auth-shell").style.display = "none"; $("app-shell").style.display = "block"; applySavedTheme();
       const isOp = currentUser.role === "OPERATOR";
       $("current-user-chip").textContent = `${currentUser.name} · ${currentUser.role}`;
       $("portal-title").textContent = isOp ? "RescueDesk AI — Operator" : "RescueDesk AI — Reporter";
@@ -797,14 +976,11 @@
       const act = e.target.closest("[data-action]"); if (act) { const { action, id } = act.dataset; return action === "details" ? openDetails(id) : decideIncident(id, action); }
     });
 
+    // hero count-up on the sign-in screen
+    document.querySelectorAll(".hero-stat b[data-count]").forEach(el => { const to = +el.dataset.count, t0 = performance.now(); (function s(t) { const p = Math.min(1, (t - t0) / 1200); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(s); })(t0); });
+
     applySavedTheme();
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORE_SESSION) || "null");
-      currentUser = (saved && saved.role === "REPORTER") ? saved : { name:"Rescue Operator", email:"admin", role:"OPERATOR" };
-    } catch (_) {
-      currentUser = { name:"Rescue Operator", email:"admin", role:"OPERATOR" };
-    }
-    bootPortal();
+    try { const saved = JSON.parse(localStorage.getItem(STORE_SESSION) || "null"); if (saved) { currentUser = saved; bootPortal(); } } catch (_) {}
   </script>
 </body>
 </html>

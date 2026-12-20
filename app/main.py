@@ -11,16 +11,16 @@ from datetime import datetime, timedelta
 from typing import Dict, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.agents.pipeline import ZONE_DIRECTORY, run_agent_pipeline
 from app.agents.voice_agent import extract_call_fields
 from app.geo_dispatch import (
+    FACILITIES,
     INCIDENT_MARKERS,
     PAKISTAN_CITIES,
-    FACILITIES,
     activate_nearby_facilities,
 )
 
@@ -32,6 +32,8 @@ TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
 
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 ALL_UNITS = sorted(list({u for _, u in ZONE_DIRECTORY.values()}))
+ALLOWED_MEDIA_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".mp4", ".webm", ".mov"}
+SESSION_TTL_HOURS = 24
 
 
 def hash_password(password: str, salt: Optional[str] = None) -> str:
@@ -51,7 +53,9 @@ def verify_password(password: str, stored: str) -> bool:
 
 def get_conn() -> sqlite3.Connection:
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    return sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
 
 
 def init_db() -> None:
@@ -135,11 +139,18 @@ def init_db() -> None:
                 active INTEGER NOT NULL DEFAULT 1
             )
         """)
-        if conn.execute("SELECT COUNT(*) FROM users WHERE username = 'admin'").fetchone()[0] == 0:
+
+        seed_users = [
+            ("admin", "Rescue Operator", "OPERATOR", hash_password("rescue123")),
+            ("manager@rescuedesk.pk", "Command Manager", "OPERATOR", hash_password("admin123")),
+            ("reporter@rescuedesk.pk", "Field Reporter", "REPORTER", hash_password("user123")),
+        ]
+        for uname, fname, role, pw_hash in seed_users:
             conn.execute(
-                "INSERT INTO users (username, full_name, role, password_hash) VALUES (?, ?, ?, ?)",
-                ("admin", "Duty Officer (HQ)", "Dispatcher", hash_password("rescue123")),
+                "INSERT OR IGNORE INTO users (username, full_name, role, password_hash) VALUES (?, ?, ?, ?)",
+                (uname, fname, role, pw_hash),
             )
+
         if conn.execute("SELECT COUNT(*) FROM admin_contacts").fetchone()[0] == 0:
             conn.executemany(
                 "INSERT INTO admin_contacts (name, shift, phone, channel, active) VALUES (?, ?, ?, ?, 1)",
@@ -158,7 +169,7 @@ def init_db() -> None:
 
 init_db()
 
-app = FastAPI(title="RescueDesk AI — Multi-Agent Emergency Response", version="4.0.0")
+app = FastAPI(title="RescueDesk AI — Multi-Agent Emergency Response", version="4.1.0")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
@@ -166,6 +177,14 @@ app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 class LoginRequest(BaseModel):
     username: str
     password: str
+    role: Optional[str] = None
+
+
+class RegisterRequest(BaseModel):
+    full_name: str
+    email: str
+    password: str
+    role: str = "REPORTER"
 
 
 class DecisionRequest(BaseModel):
@@ -193,45 +212,82 @@ def get_current_user(request: Request) -> Optional[Dict[str, str]]:
     token = request.cookies.get("rd_session")
     if not token:
         return None
+    cutoff = (datetime.now() - timedelta(hours=SESSION_TTL_HOURS)).strftime("%Y-%m-%d %H:%M:%S")
     with get_conn() as conn:
-        conn.row_factory = sqlite3.Row
         row = conn.execute(
             """
             SELECT u.username, u.full_name, u.role
             FROM sessions s JOIN users u ON s.username = u.username
-            WHERE s.token = ?
+            WHERE s.token = ? AND s.created_at >= ?
             """,
-            (token,),
+            (token, cutoff),
         ).fetchone()
     return dict(row) if row else None
 
 
 @app.get("/")
 def root():
-    # The dashboard page contains the single Operator/Reporter sign-in screen,
-    # so there is no separate server-side login page any more.
-    return FileResponse(os.path.join(TEMPLATES_DIR, "dashboard.html"))
+    dashboard_path = os.path.join(TEMPLATES_DIR, "dashboard.html")
+    if os.path.exists(dashboard_path):
+        return FileResponse(dashboard_path)
+    return FileResponse(os.path.join(TEMPLATES_DIR, "login.html"))
 
 
 @app.get("/login")
 def login_page():
-    # Old bookmarks of /login land on the single sign-in inside the dashboard.
-    return RedirectResponse(url="/", status_code=302)
+    dashboard_path = os.path.join(TEMPLATES_DIR, "dashboard.html")
+    if os.path.exists(dashboard_path):
+        return FileResponse(dashboard_path)
+    return FileResponse(os.path.join(TEMPLATES_DIR, "login.html"))
+
+
+@app.post("/api/v1/auth/register")
+def register_user(payload: RegisterRequest):
+    email = payload.email.strip().lower()
+    role = (payload.role or "REPORTER").strip().upper()
+    if role not in ("REPORTER", "OPERATOR"):
+        role = "REPORTER"
+    if len(payload.password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+    with get_conn() as conn:
+        exists = conn.execute("SELECT 1 FROM users WHERE LOWER(username) = ?", (email,)).fetchone()
+        if exists:
+            raise HTTPException(status_code=409, detail="Account already exists")
+        conn.execute(
+            "INSERT INTO users (username, full_name, role, password_hash) VALUES (?, ?, ?, ?)",
+            (email, payload.full_name.strip(), role, hash_password(payload.password)),
+        )
+    return {"ok": True, "user": {"username": email, "full_name": payload.full_name.strip(), "role": role}}
 
 
 @app.post("/api/v1/auth/login")
 def login(payload: LoginRequest):
+    username = payload.username.strip().lower()
     with get_conn() as conn:
-        conn.row_factory = sqlite3.Row
-        row = conn.execute("SELECT * FROM users WHERE username = ?", (payload.username.strip(),)).fetchone()
+        row = conn.execute("SELECT * FROM users WHERE LOWER(username) = ?", (username,)).fetchone()
         if not row or not verify_password(payload.password, row["password_hash"]):
             raise HTTPException(status_code=401, detail="Invalid username or password")
+        if payload.role:
+            requested_role = payload.role.strip().upper()
+            db_role = (row["role"] or "").upper()
+            compatible = (
+                (requested_role == "OPERATOR" and db_role in ("OPERATOR", "DISPATCHER", "ADMIN"))
+                or (requested_role == db_role)
+            )
+            if not compatible:
+                raise HTTPException(status_code=403, detail=f"Account belongs to {db_role} role")
         token = secrets.token_hex(24)
         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         conn.execute("INSERT INTO sessions (token, username, created_at) VALUES (?, ?, ?)", (token, row["username"], now))
     user = {"username": row["username"], "full_name": row["full_name"], "role": row["role"]}
     res = JSONResponse({"ok": True, "user": user})
-    res.set_cookie("rd_session", token, httponly=True, samesite="lax")
+    res.set_cookie(
+        "rd_session",
+        token,
+        httponly=True,
+        samesite="lax",
+        max_age=SESSION_TTL_HOURS * 3600,
+    )
     return res
 
 
@@ -268,7 +324,6 @@ def parse_voice(req: VoiceParseRequest):
 @app.get("/api/v1/units")
 def list_units():
     with get_conn() as conn:
-        conn.row_factory = sqlite3.Row
         rows = conn.execute("SELECT * FROM units ORDER BY unit_name ASC").fetchall()
     return {"items": [dict(r) for r in rows]}
 
@@ -302,7 +357,9 @@ async def submit_incident(
     saved_filename = None
     saved_path = None
     if photo and photo.filename:
-        ext = os.path.splitext(photo.filename)[1].lower() or ".jpg"
+        ext = os.path.splitext(photo.filename)[1].lower()
+        if ext not in ALLOWED_MEDIA_EXTS:
+            ext = ".jpg"
         saved_filename = f"{uuid.uuid4().hex}{ext}"
         saved_path = os.path.join(UPLOAD_DIR, saved_filename)
         content = await photo.read()
@@ -311,9 +368,15 @@ async def submit_incident(
 
     result = run_agent_pipeline(
         {
-            "zone": zone, "source": source, "water_level_m": water_level_m,
-            "rainfall_mm_h": rainfall_mm_h, "temp_c": temp_c, "smoke_aqi": smoke_aqi,
-            "structural_risk": structural_risk, "trapped_count": trapped_count, "note": note,
+            "zone": zone,
+            "source": source,
+            "water_level_m": water_level_m,
+            "rainfall_mm_h": rainfall_mm_h,
+            "temp_c": temp_c,
+            "smoke_aqi": smoke_aqi,
+            "structural_risk": structural_risk,
+            "trapped_count": trapped_count,
+            "note": note,
         },
         image_path=saved_path,
     )
@@ -330,7 +393,9 @@ async def submit_incident(
         ).fetchone()
         if dup:
             return {
-                "ok": False, "duplicate": True, "existing_code": dup[0],
+                "ok": False,
+                "duplicate": True,
+                "existing_code": dup[0],
                 "message": f"Duplicate guard: {dup[0]} is already pending for {result['zone']} ({result['hazard_type']}).",
             }
         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -343,10 +408,21 @@ async def submit_incident(
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_APPROVAL')
             """,
             (
-                "TEMP", now, result["source"], result["zone"], result["hazard_type"], note,
-                saved_filename, result["visual_cue"], 1 if result["is_authentic"] else 0,
-                result["authenticity_pct"], result["severity"], result["confidence_pct"],
-                result["recommended_unit"], result["eta_minutes"], result["approval_prompt"],
+                "TEMP",
+                now,
+                result["source"],
+                result["zone"],
+                result["hazard_type"],
+                note,
+                saved_filename,
+                result["visual_cue"],
+                1 if result["is_authentic"] else 0,
+                result["authenticity_pct"],
+                result["severity"],
+                result["confidence_pct"],
+                result["recommended_unit"],
+                result["eta_minutes"],
+                result["approval_prompt"],
                 json.dumps(result["agent_trace"]),
             ),
         )
@@ -373,7 +449,6 @@ async def submit_incident(
 @app.get("/api/v1/incidents")
 def list_incidents(status: Optional[str] = None, limit: int = 50):
     with get_conn() as conn:
-        conn.row_factory = sqlite3.Row
         if status and status != "ALL":
             rows = conn.execute("SELECT * FROM incidents WHERE status = ? ORDER BY id DESC LIMIT ?", (status, limit)).fetchall()
         else:
@@ -383,7 +458,11 @@ def list_incidents(status: Optional[str] = None, limit: int = 50):
     items = []
     for r in rows:
         d = dict(r)
-        d["agent_trace"] = json.loads(d.pop("agent_trace_json"))
+        raw_trace = d.pop("agent_trace_json", "[]")
+        try:
+            d["agent_trace"] = json.loads(raw_trace) if raw_trace else []
+        except Exception:
+            d["agent_trace"] = []
         d["image_url"] = f"/uploads/{d['image_filename']}" if d.get("image_filename") else None
         d.setdefault("location", d.get("zone", "Pakistan"))
         d.setdefault("hazard", d.get("hazard_type", "security"))
@@ -411,19 +490,20 @@ def decide_incident(incident_id: str, req: DecisionRequest, request: Request):
     actor = user["username"] if user else "operator"
     decision = (req.decision or "").strip().upper()
     if decision in ("APPROVE", "DISPATCH"):
-        decision = "DISPATCH"
+        new_status = "DISPATCHED"
     elif decision == "REJECT":
-        decision = "REJECT"
+        new_status = "REJECTED"
+    elif decision in ("RESOLVE", "RESOLVED"):
+        new_status = "RESOLVED"
     else:
-        raise HTTPException(status_code=400, detail="Decision must be DISPATCH or REJECT")
+        raise HTTPException(status_code=400, detail="Decision must be DISPATCH, REJECT, or RESOLVE")
 
-    new_status = "DISPATCHED" if decision == "DISPATCH" else "REJECTED"
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with get_conn() as conn:
         row = conn.execute("SELECT code, recommended_unit FROM incidents WHERE id = ?", (inc_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Incident not found")
-        code, unit_name = row
+        code, unit_name = row["code"], row["recommended_unit"]
         conn.execute(
             "UPDATE incidents SET status = ?, decided_by = ?, decided_at = ? WHERE id = ?",
             (new_status, actor, now, inc_id),
@@ -433,13 +513,17 @@ def decide_incident(incident_id: str, req: DecisionRequest, request: Request):
                 "UPDATE units SET status = 'DEPLOYED', assigned_code = ?, updated_at = ? WHERE unit_name = ?",
                 (code, now, unit_name),
             )
+        elif new_status == "RESOLVED":
+            conn.execute(
+                "UPDATE units SET status = 'AVAILABLE', assigned_code = NULL, updated_at = ? WHERE assigned_code = ?",
+                (now, code),
+            )
     return {"ok": True, "id": inc_id, "status": new_status, "decided_by": actor, "decided_at": now}
 
 
 @app.get("/api/v1/incidents/export.csv")
 def export_csv():
     with get_conn() as conn:
-        conn.row_factory = sqlite3.Row
         rows = conn.execute(
             "SELECT code, created_at, source, zone, hazard_type, authenticity_pct, severity, confidence_pct, recommended_unit, eta_minutes, status, decided_by, decided_at FROM incidents ORDER BY id DESC"
         ).fetchall()
@@ -479,10 +563,6 @@ def get_nearby_dispatch(hazard: str, lat: float, lon: float):
 
 @app.get("/api/v1/dashboard/summary")
 def get_dashboard_summary(period: str = "all"):
-    """
-    period: 'daily' | 'weekly' | 'monthly' | 'all'
-    Returns Total, Active, Resolved, Pending, Dispatched, Rejected counts.
-    """
     now = datetime.now()
     where_clause = ""
     params = ()
@@ -501,7 +581,6 @@ def get_dashboard_summary(period: str = "all"):
         params = (since,)
 
     with get_conn() as conn:
-        conn.row_factory = sqlite3.Row
         rows = conn.execute(
             f"SELECT status, COUNT(*) as cnt FROM incidents {where_clause} GROUP BY status",
             params,
@@ -528,9 +607,6 @@ def get_dashboard_summary(period: str = "all"):
 
 @app.get("/api/v1/dashboard/incidents")
 def get_dashboard_incidents(period: str = "all", status: Optional[str] = None):
-    """
-    Returns full emergency list with location, severity, status, and unit for the dashboard table & map.
-    """
     now = datetime.now()
     clauses = []
     params = []
@@ -551,7 +627,6 @@ def get_dashboard_incidents(period: str = "all", status: Optional[str] = None):
 
     where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     with get_conn() as conn:
-        conn.row_factory = sqlite3.Row
         rows = conn.execute(
             f"SELECT * FROM incidents {where_sql} ORDER BY id DESC LIMIT 200",
             tuple(params),
@@ -560,12 +635,9 @@ def get_dashboard_incidents(period: str = "all", status: Optional[str] = None):
     items = []
     for r in rows:
         d = dict(r)
-        if "location" not in d:
-            d["location"] = d.get("zone", "Pakistan")
-        if "hazard" not in d:
-            d["hazard"] = d.get("hazard_type", "security")
-        if "unit" not in d:
-            d["unit"] = d.get("recommended_unit", "Pending")
+        d.setdefault("location", d.get("zone", "Pakistan"))
+        d.setdefault("hazard", d.get("hazard_type", "security"))
+        d.setdefault("unit", d.get("recommended_unit", "Pending"))
         items.append(d)
 
     return {"period": period, "count": len(items), "incidents": items}
@@ -574,7 +646,6 @@ def get_dashboard_incidents(period: str = "all", status: Optional[str] = None):
 @app.get("/api/v1/notifications")
 def list_notifications(unread_only: bool = False, limit: int = 30):
     with get_conn() as conn:
-        conn.row_factory = sqlite3.Row
         if unread_only:
             rows = conn.execute(
                 "SELECT * FROM notifications WHERE is_read = 0 ORDER BY id DESC LIMIT ?",
@@ -618,7 +689,6 @@ def submit_feedback(incident_id: str, req: FeedbackRequest):
 @app.get("/api/v1/feedback")
 def list_feedback(limit: int = 50):
     with get_conn() as conn:
-        conn.row_factory = sqlite3.Row
         rows = conn.execute(
             "SELECT * FROM feedback ORDER BY id DESC LIMIT ?", (limit,)
         ).fetchall()
@@ -636,7 +706,6 @@ def list_feedback(limit: int = 50):
 @app.get("/api/v1/admin/contacts")
 def list_admin_contacts():
     with get_conn() as conn:
-        conn.row_factory = sqlite3.Row
         rows = conn.execute(
             "SELECT * FROM admin_contacts WHERE active = 1 ORDER BY id ASC"
         ).fetchall()
