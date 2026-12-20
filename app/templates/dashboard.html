@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <title>RescueDesk AI — Operator &amp; Reporter Console</title>
   <script>
-    // Synchronous theme & legacy key cleanup BEFORE first paint (prevents 2-page/theme flash)
+    // Theme + legacy cleanup BEFORE first paint
     (function () {
       try {
         localStorage.removeItem("rd_session");
         localStorage.removeItem("operator_session");
         var saved = localStorage.getItem("rescuedesk_theme");
-        var theme = (saved === "light" || saved === "dark") ? saved : "dark";
-        document.documentElement.setAttribute("data-theme", theme);
+        document.documentElement.setAttribute("data-theme", (saved === "light" || saved === "dark") ? saved : "dark");
       } catch (_) {}
     })();
   </script>
@@ -23,177 +23,245 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root[data-theme="light"] {
-      --bg: #eef3f8; --surface: #ffffff; --surface-soft: #f8fafc; --surface-hover: #edf2f7;
-      --input-bg: #f8fafc; --border: #cbd5e1; --border-strong: #0f766e; --text: #0f172a;
-      --muted: #475569; --table-head: #1e293b; --row-hover: #f1f5f9;
-      --shadow: 0 12px 30px rgba(15, 23, 42, 0.07); --accent: #0f766e; --accent-soft: #e6f4f1;
+      --bg: #eaf0f7; --bg2: #dfe8f3; --surface: rgba(255,255,255,.82); --surface-solid: #ffffff; --surface-soft: #f3f7fb;
+      --surface-hover: #e6eef7; --input-bg: #f4f8fc; --border: #d3deec; --border-strong: #0f766e;
+      --text: #0b1727; --muted: #53657d; --table-head: #16263c; --row-hover: #eef4fa;
+      --shadow: 0 14px 40px rgba(15,23,42,.09); --accent: #0f9488; --accent-soft: rgba(15,148,136,.12);
+      --glow: rgba(15,148,136,.25);
     }
     :root[data-theme="dark"] {
-      --bg: #0b1220; --surface: #172236; --surface-soft: #1f2d46; --surface-hover: #293b5c;
-      --input-bg: #10192a; --border: #3b4f72; --border-strong: #5eead4; --text: #f8fafc;
-      --muted: #cbd5e1; --table-head: #0f172a; --row-hover: #243450;
-      --shadow: 0 16px 38px rgba(0, 0, 0, 0.42); --accent: #5eead4; --accent-soft: rgba(94, 234, 212, 0.16);
+      --bg: #070d19; --bg2: #0b1426; --surface: rgba(23,34,54,.72); --surface-solid: #131f33; --surface-soft: rgba(36,52,80,.55);
+      --surface-hover: rgba(52,74,112,.55); --input-bg: rgba(10,17,31,.75); --border: rgba(110,140,190,.22); --border-strong: #5eead4;
+      --text: #f4f8ff; --muted: #a9b8d0; --table-head: #0b1424; --row-hover: rgba(94,234,212,.07);
+      --shadow: 0 18px 50px rgba(0,0,0,.45); --accent: #5eead4; --accent-soft: rgba(94,234,212,.14);
+      --glow: rgba(94,234,212,.28);
     }
-    :root { --teal: #0f766e; --blue: #0284c7; --rose: #e11d48; --amber: #d97706; --radius: 16px; }
+    :root { --teal:#14b8a6; --blue:#0ea5e9; --rose:#f43f5e; --amber:#f59e0b; --violet:#8b5cf6; --radius:18px; }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; min-height: 100%; }
-    body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+    html, body { margin:0; padding:0; min-height:100%; }
+    body { font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased; }
+    ::-webkit-scrollbar { width:9px; height:9px; } ::-webkit-scrollbar-thumb { background:var(--border); border-radius:9px; }
+    button { font-family:inherit; }
 
-    /* Single Operator & Reporter Sign-In Screen */
-    .auth-shell { min-height: 100vh; display: grid; grid-template-columns: 1.08fr 0.92fr; background: var(--surface); }
-    @media (max-width: 900px) { .auth-shell { grid-template-columns: 1fr; } }
-    .auth-left {
-      padding: 40px 44px;
-      background: radial-gradient(circle at 18% 85%, rgba(20, 184, 166, 0.34), transparent 55%),
-                  radial-gradient(circle at 85% 20%, rgba(14, 165, 233, 0.22), transparent 50%),
-                  linear-gradient(155deg, #07131f 0%, #0b2233 58%, #0d3b46 100%);
-      color: #f8fafc; display: flex; flex-direction: column; justify-content: space-between; gap: 28px;
-    }
-    .auth-brand { display: flex; align-items: center; gap: 11px; font-weight: 700; font-size: 16px; }
-    .auth-brand-box { width: 34px; height: 34px; border-radius: 9px; background: #0d9488; display: grid; place-items: center; font-weight: 800; color: #fff; }
-    .auth-left h1 { margin: 0 0 14px; font-size: clamp(30px, 3.5vw, 43px); line-height: 1.13; letter-spacing: -0.02em; font-weight: 700; }
-    .auth-left p { margin: 0; max-width: 470px; font-size: 14.5px; line-height: 1.65; color: rgba(241, 245, 249, 0.88); }
-    .auth-pills-hero { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
-    .auth-pills-hero span { font-size: 12px; padding: 6px 11px; border-radius: 999px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); }
-    .auth-foot { font-size: 12px; color: rgba(203, 213, 225, 0.88); }
+    /* ================= AUTH (single sign-in) ================= */
+    .auth-shell { min-height:100vh; display:grid; grid-template-columns:1.1fr .9fr; position:relative; overflow:hidden; background:var(--bg); }
+    @media (max-width:920px){ .auth-shell{ grid-template-columns:1fr; } .auth-left{ display:none !important; } }
+    .aurora { position:absolute; inset:0; overflow:hidden; z-index:0; }
+    .aurora i { position:absolute; border-radius:50%; filter:blur(90px); opacity:.55; animation:float 16s ease-in-out infinite; }
+    .aurora i:nth-child(1){ width:520px;height:520px;background:#0d9488; left:-120px; bottom:-140px; }
+    .aurora i:nth-child(2){ width:440px;height:440px;background:#0284c7; left:30%; top:-140px; animation-delay:-5s; }
+    .aurora i:nth-child(3){ width:380px;height:380px;background:#7c3aed; right:-100px; bottom:10%; animation-delay:-9s; opacity:.35; }
+    @keyframes float { 0%,100%{ transform:translate(0,0) scale(1);} 50%{ transform:translate(40px,-30px) scale(1.12);} }
+    .auth-left { position:relative; z-index:1; padding:44px 54px; color:#f8fafc; display:flex; flex-direction:column; justify-content:space-between; gap:28px; background:linear-gradient(155deg,#06101c 0%, rgba(8,30,46,.55) 100%); }
+    .auth-brand { display:flex; align-items:center; gap:12px; font-weight:800; font-size:17px; letter-spacing:-.01em; }
+    .auth-brand-box { width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,#14b8a6,#0284c7); display:grid; place-items:center; font-weight:800; color:#fff; box-shadow:0 8px 24px rgba(20,184,166,.45); }
+    .auth-left h1 { margin:0 0 16px; font-size:clamp(32px,3.6vw,50px); line-height:1.1; letter-spacing:-.03em; font-weight:800; }
+    .grad-text { background:linear-gradient(90deg,#5eead4,#38bdf8 60%,#a78bfa); -webkit-background-clip:text; background-clip:text; color:transparent; }
+    .auth-left p { margin:0; max-width:500px; font-size:15px; line-height:1.7; color:rgba(226,236,248,.86); }
+    .auth-pills-hero { display:flex; gap:9px; flex-wrap:wrap; margin-top:24px; }
+    .auth-pills-hero span { font-size:12.5px; font-weight:600; padding:7px 13px; border-radius:999px; background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.18); backdrop-filter:blur(8px); }
+    .hero-stats { display:flex; gap:26px; margin-top:34px; }
+    .hero-stat b { display:block; font-size:28px; font-weight:800; }
+    .hero-stat span { font-size:12px; color:rgba(203,213,225,.85); text-transform:uppercase; letter-spacing:.06em; }
+    .auth-foot { font-size:12px; color:rgba(203,213,225,.8); }
+    .auth-right { position:relative; z-index:1; display:flex; align-items:center; justify-content:center; padding:32px 24px; }
+    .auth-card { width:100%; max-width:430px; padding:32px 30px; border-radius:24px; background:var(--surface); border:1px solid var(--border); backdrop-filter:blur(22px); box-shadow:var(--shadow); animation:rise .7s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes rise { from{ opacity:0; transform:translateY(26px) scale(.98);} to{ opacity:1; transform:none;} }
+    .auth-card h2 { margin:0 0 6px; font-size:26px; font-weight:800; letter-spacing:-.02em; }
+    .auth-sub { margin:0 0 20px; font-size:13.5px; color:var(--muted); line-height:1.5; }
+    .role-switch { position:relative; display:grid; grid-template-columns:1fr 1fr; padding:4px; border-radius:14px; background:var(--input-bg); border:1px solid var(--border); margin-bottom:16px; }
+    .role-slider { position:absolute; top:4px; bottom:4px; left:4px; width:calc(50% - 4px); border-radius:10px; background:linear-gradient(135deg,#0d9488,#0284c7); box-shadow:0 6px 18px var(--glow); transition:transform .35s cubic-bezier(.3,1.2,.4,1); }
+    .role-switch.reporter .role-slider { transform:translateX(100%); }
+    .role-btn { position:relative; z-index:1; padding:10px; border:none; background:transparent; color:var(--muted); font-size:13px; font-weight:700; cursor:pointer; transition:color .25s; }
+    .role-btn.active { color:#fff; }
+    .auth-mode-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; font-size:12.5px; color:var(--muted); }
+    .link-btn { border:none; background:transparent; color:var(--accent); font-weight:700; cursor:pointer; padding:0; font-size:12.5px; }
+    .link-btn:hover { text-decoration:underline; }
+    .field { margin-bottom:14px; }
+    .field label { display:block; font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
+    .pass-wrap { position:relative; }
+    .pass-toggle { position:absolute; right:12px; top:50%; transform:translateY(-50%); border:none; background:transparent; color:var(--muted); font-size:12px; font-weight:700; cursor:pointer; }
+    .auth-submit { width:100%; padding:13px 16px; border-radius:13px; border:none; background:linear-gradient(135deg,#0d9488,#0284c7); color:#fff; font-size:14.5px; font-weight:700; cursor:pointer; margin-top:6px; box-shadow:0 10px 26px var(--glow); transition:transform .2s, box-shadow .2s, filter .2s; position:relative; overflow:hidden; }
+    .auth-submit:hover { transform:translateY(-2px); filter:brightness(1.08); box-shadow:0 14px 32px var(--glow); }
+    .auth-submit:active { transform:translateY(0) scale(.99); }
+    .demo-box { margin-top:18px; padding:14px; border-radius:14px; border:1px dashed var(--border); background:var(--surface-soft); font-size:12px; color:var(--muted); line-height:1.7; }
+    .demo-actions { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+    .shake { animation:shake .4s; } @keyframes shake { 20%,60%{ transform:translateX(-7px);} 40%,80%{ transform:translateX(7px);} }
 
-    .auth-right { display: flex; align-items: center; justify-content: center; padding: 36px 28px; background: var(--surface); }
-    .auth-card { width: 100%; max-width: 410px; }
-    .auth-card h2 { margin: 0 0 6px; font-size: 25px; font-weight: 700; }
-    .auth-sub { margin: 0 0 18px; font-size: 13.5px; color: var(--muted); }
-    .role-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
-    .role-btn { padding: 10px 12px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-soft); color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer; }
-    .role-btn.active { border-color: var(--teal); background: var(--accent-soft); color: var(--accent); }
-    .auth-mode-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 12.5px; color: var(--muted); }
-    .link-btn { border: none; background: transparent; color: var(--accent); font-weight: 700; cursor: pointer; padding: 0; }
-    .field { margin-bottom: 13px; }
-    .field label { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
-    .pass-wrap { position: relative; }
-    .pass-toggle { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; }
-    .auth-submit { width: 100%; padding: 12px 16px; border-radius: 11px; border: none; background: #0f766e; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 4px; }
-    .demo-box { margin-top: 16px; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-soft); font-size: 12px; color: var(--muted); line-height: 1.6; }
-    .demo-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    /* ================= WORKSPACE ================= */
+    #app-shell { display:none; position:relative; min-height:100vh; }
+    #app-shell::before { content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
+      background:radial-gradient(900px 500px at 10% -10%, rgba(20,184,166,.14), transparent 60%), radial-gradient(800px 500px at 100% 0%, rgba(14,165,233,.12), transparent 60%), radial-gradient(700px 500px at 50% 110%, rgba(139,92,246,.10), transparent 60%); }
+    .topbar { position:sticky; top:0; z-index:1400; background:var(--surface); backdrop-filter:blur(18px); border-bottom:1px solid var(--border); padding:12px 24px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand-mark { width:40px; height:40px; border-radius:12px; background:linear-gradient(135deg,#14b8a6,#0284c7); display:grid; place-items:center; font-weight:800; color:#fff; box-shadow:0 8px 20px var(--glow); }
+    .brand h1 { margin:0; font-size:16px; font-weight:800; letter-spacing:-.01em; }
+    .brand p { margin:2px 0 0; font-size:12px; color:var(--muted); }
+    .topbar-controls { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+    .clock { font-size:12px; font-weight:700; color:var(--muted); padding:6px 11px; border-radius:999px; border:1px solid var(--border); background:var(--surface-soft); font-variant-numeric:tabular-nums; }
+    .live-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#22c55e; margin-right:6px; box-shadow:0 0 0 0 rgba(34,197,94,.7); animation:pulse 1.8s infinite; }
+    @keyframes pulse { 70%{ box-shadow:0 0 0 9px rgba(34,197,94,0);} 100%{ box-shadow:0 0 0 0 rgba(34,197,94,0);} }
+    .user-chip { font-size:12px; font-weight:700; padding:7px 13px; border-radius:999px; background:var(--accent-soft); color:var(--accent); border:1px solid var(--border); }
+    .menu-wrap { position:relative; }
+    .dots-btn { width:38px; height:38px; border-radius:11px; border:1px solid var(--border); background:var(--surface-soft); color:var(--text); font-size:18px; font-weight:700; cursor:pointer; display:grid; place-items:center; transition:.2s; }
+    .dots-btn:hover { border-color:var(--border-strong); transform:rotate(90deg); }
+    .dots-dropdown { display:none; position:absolute; right:0; top:calc(100% + 8px); width:230px; background:var(--surface-solid); border:1px solid var(--border); border-radius:15px; box-shadow:var(--shadow); padding:6px; z-index:2200; }
+    .dots-dropdown.open { display:block; animation:pop .18s ease; }
+    @keyframes pop { from{ opacity:0; transform:translateY(-6px) scale(.97);} to{ opacity:1; transform:none;} }
+    .menu-item { width:100%; text-align:left; border:none; background:transparent; color:var(--text); padding:10px 12px; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:9px; }
+    .menu-item:hover { background:var(--surface-hover); }
+    .menu-item.danger { color:#fb7185; }
+    .menu-divider { height:1px; background:var(--border); margin:5px 4px; }
+    .search-wrap { position:relative; }
+    .search-input { width:250px; padding:9px 38px 9px 36px; border-radius:999px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:13px; outline:none; transition:.25s; }
+    .search-input:focus { width:310px; border-color:var(--border-strong); box-shadow:0 0 0 4px var(--accent-soft); }
+    .search-icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:13px; pointer-events:none; }
+    .kbd { position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:10.5px; font-weight:700; color:var(--muted); border:1px solid var(--border); border-radius:6px; padding:1px 6px; pointer-events:none; }
+    .global-search-results { display:none; position:absolute; top:calc(100% + 8px); left:0; width:390px; max-width:92vw; max-height:350px; overflow-y:auto; background:var(--surface-solid); border:1px solid var(--border-strong); border-radius:15px; box-shadow:var(--shadow); z-index:2000; padding:8px; }
+    .gs-group-title { font-size:10.5px; font-weight:800; text-transform:uppercase; color:var(--muted); padding:6px 10px 4px; }
+    .gs-item { width:100%; text-align:left; border:none; background:transparent; color:var(--text); padding:10px; border-radius:10px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:12.5px; }
+    .gs-item:hover { background:var(--surface-hover); }
+    .gs-tag { font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--accent-soft); color:var(--accent); }
 
-    /* Workspace */
-    #app-shell { display: none; }
-    .topbar { position: sticky; top: 0; z-index: 1400; background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 22px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-mark { width: 38px; height: 38px; border-radius: 11px; background: linear-gradient(135deg, #0f766e, #0284c7); display: grid; place-items: center; font-weight: 800; color: #fff; }
-    .brand h1 { margin: 0; font-size: 16px; font-weight: 800; }
-    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
-    .topbar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .user-chip { font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--border); }
+    .btn { border:1px solid var(--border); background:var(--surface-soft); color:var(--text); padding:9px 14px; border-radius:11px; font-size:12.5px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:transform .15s, background .2s, border-color .2s, box-shadow .2s; }
+    .btn:hover:not(:disabled) { background:var(--surface-hover); border-color:var(--border-strong); transform:translateY(-1px); }
+    .btn:active:not(:disabled) { transform:scale(.97); }
+    .btn:disabled { opacity:.55; cursor:default; }
+    .btn-primary { background:linear-gradient(135deg,#0d9488,#0e9fb0); border-color:transparent; color:#fff; box-shadow:0 6px 16px var(--glow); }
+    .btn-primary:hover:not(:disabled) { background:linear-gradient(135deg,#10a99b,#16bfcf); border-color:transparent; }
+    .btn-done { background:rgba(14,165,233,.16); border-color:rgba(56,189,248,.4); color:#38bdf8; }
+    .btn-amber { background:rgba(245,158,11,.16); border-color:rgba(251,191,36,.4); color:#fbbf24; }
+    .btn-blue { background:rgba(14,165,233,.16); border-color:rgba(56,189,248,.4); color:#38bdf8; }
+    .btn-danger { background:rgba(244,63,94,.16); border-color:rgba(251,113,133,.4); color:#fb7185; }
+    .btn-sm { padding:6px 11px; font-size:12px; border-radius:9px; }
+    .pill-count { background:#ef4444; color:#fff; font-size:11px; font-weight:700; padding:1px 7px; border-radius:999px; }
+    .pill-count.bump { animation:bump .5s; } @keyframes bump { 40%{ transform:scale(1.5);} }
 
-    .menu-wrap { position: relative; }
-    .dots-btn { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-soft); color: var(--text); font-size: 18px; font-weight: 700; cursor: pointer; display: grid; place-items: center; }
-    .dots-dropdown { display: none; position: absolute; right: 0; top: calc(100% + 8px); width: 225px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 6px; z-index: 2200; }
-    .dots-dropdown.open { display: block; }
-    .menu-item { width: 100%; text-align: left; border: none; background: transparent; color: var(--text); padding: 9px 12px; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 9px; }
-    .menu-item:hover { background: var(--surface-hover); }
-    .menu-item.danger { color: #fb7185; }
-    .menu-divider { height: 1px; background: var(--border); margin: 5px 4px; }
+    .nav-strip { position:relative; z-index:1; max-width:1440px; margin:18px auto 0; padding:0 24px; display:flex; gap:8px; flex-wrap:wrap; }
+    .nav-tab { border:1px solid var(--border); background:var(--surface); backdrop-filter:blur(10px); color:var(--muted); padding:10px 18px; border-radius:999px; font-size:13px; font-weight:700; cursor:pointer; transition:.25s; }
+    .nav-tab:hover { color:var(--text); transform:translateY(-1px); }
+    .nav-tab.active { color:#fff; background:linear-gradient(135deg,#0d9488,#0284c7); border-color:transparent; box-shadow:0 8px 20px var(--glow); }
+    .container { position:relative; z-index:1; max-width:1440px; margin:0 auto; padding:18px 24px 50px; }
+    .section { display:none; } .section.active { display:block; animation:fadeUp .45s cubic-bezier(.2,.8,.2,1); }
+    @keyframes fadeUp { from{ opacity:0; transform:translateY(14px);} to{ opacity:1; transform:none;} }
 
-    .search-wrap { position: relative; }
-    .search-input { width: 245px; padding: 8px 14px 8px 34px; border-radius: 999px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font-size: 13px; outline: none; }
-    .search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 13px; pointer-events: none; }
-    .global-search-results { display: none; position: absolute; top: calc(100% + 8px); left: 0; width: 380px; max-width: 92vw; max-height: 350px; overflow-y: auto; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 14px; box-shadow: var(--shadow); z-index: 2000; padding: 8px; }
-    .gs-group-title { font-size: 10.5px; font-weight: 800; text-transform: uppercase; color: var(--muted); padding: 6px 10px 4px; }
-    .gs-item { width: 100%; text-align: left; border: none; background: transparent; color: var(--text); padding: 9px 10px; border-radius: 9px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12.5px; }
-    .gs-item:hover { background: var(--surface-hover); }
-    .gs-tag { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+    .toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+    .seg-group { display:inline-flex; background:var(--surface); border:1px solid var(--border); border-radius:13px; padding:4px; gap:4px; backdrop-filter:blur(10px); }
+    .seg-group button { border:none; background:transparent; color:var(--muted); padding:8px 14px; border-radius:10px; font-size:12.5px; font-weight:700; cursor:pointer; transition:.2s; }
+    .seg-group button.active { background:var(--accent-soft); color:var(--accent); }
 
-    .btn { border: 1px solid var(--border); background: var(--surface-soft); color: var(--text); padding: 8px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-    .btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
-    .btn:disabled { opacity: 0.6; cursor: default; }
-    .btn-primary { background: #0d9488; border-color: #0d9488; color: #fff; }
-    .btn-done { background: rgba(2, 132, 199, 0.18); border-color: rgba(56, 189, 248, 0.45); color: #38bdf8; }
-    .btn-amber { background: rgba(217, 119, 6, 0.18); border-color: rgba(251, 191, 36, 0.45); color: #fbbf24; }
-    .btn-blue { background: rgba(2, 132, 199, 0.18); border-color: rgba(56, 189, 248, 0.45); color: #38bdf8; }
-    .btn-danger { background: rgba(225, 29, 72, 0.18); border-color: rgba(251, 113, 133, 0.45); color: #fb7185; }
-    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
-    .pill-count { background: #dc2626; color: #fff; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
+    .hero-banner { position:relative; overflow:hidden; background:linear-gradient(120deg, rgba(13,148,136,.28), rgba(2,132,199,.22) 55%, rgba(139,92,246,.2)); border:1px solid var(--border); border-radius:var(--radius); padding:22px 26px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; }
+    .hero-banner::after { content:""; position:absolute; right:-60px; top:-60px; width:220px; height:220px; border-radius:50%; background:radial-gradient(circle,var(--glow),transparent 70%); }
+    .hero-banner h2 { margin:0 0 4px; font-size:21px; font-weight:800; letter-spacing:-.02em; }
+    .hero-banner p { margin:0; color:var(--muted); font-size:13.5px; }
+    .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); gap:14px; margin-bottom:18px; }
+    .kpi-card { position:relative; overflow:hidden; background:var(--surface); backdrop-filter:blur(14px); border:1px solid var(--border); border-radius:var(--radius); padding:17px 18px; box-shadow:var(--shadow); transition:transform .25s, border-color .25s; }
+    .kpi-card:hover { transform:translateY(-4px); border-color:var(--kc,var(--border-strong)); }
+    .kpi-card::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--kc,var(--accent)); }
+    .kpi-top { display:flex; justify-content:space-between; align-items:center; }
+    .kpi-label { font-size:11px; text-transform:uppercase; color:var(--muted); font-weight:800; letter-spacing:.06em; }
+    .kpi-icon { width:32px; height:32px; border-radius:10px; display:grid; place-items:center; font-size:15px; background:color-mix(in srgb, var(--kc,var(--accent)) 18%, transparent); }
+    .kpi-val { font-size:32px; font-weight:800; margin-top:8px; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+    .kpi-bar { height:5px; border-radius:9px; background:var(--surface-hover); margin-top:10px; overflow:hidden; }
+    .kpi-bar i { display:block; height:100%; width:0; background:var(--kc,var(--accent)); border-radius:9px; transition:width 1s cubic-bezier(.2,.8,.2,1); }
 
-    .nav-strip { max-width: 1420px; margin: 16px auto 0; padding: 0 22px; display: flex; gap: 8px; flex-wrap: wrap; }
-    .nav-tab { border: 1px solid var(--border); background: var(--surface); color: var(--muted); padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .nav-tab.active { color: #fff; background: #0f766e; border-color: #0f766e; }
-    .container { max-width: 1420px; margin: 0 auto; padding: 18px 22px 44px; }
-    .section { display: none; }
-    .section.active { display: block; }
+    .card { background:var(--surface); backdrop-filter:blur(14px); border:1px solid var(--border); border-radius:var(--radius); padding:20px; margin-bottom:18px; box-shadow:var(--shadow); }
+    .card h2, .card h3 { margin:0; font-weight:800; letter-spacing:-.01em; } .card h2 { font-size:17px; } .card h3 { font-size:15px; }
+    .card-head { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+    .grid-2 { display:grid; grid-template-columns:1.6fr 1fr; gap:18px; }
+    .grid-3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; margin-bottom:18px; }
+    .grid-3 .card { margin-bottom:0; }
+    @media (max-width:1040px){ .grid-2{ grid-template-columns:1fr; } }
 
-    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-    .seg-group { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px; gap: 4px; }
-    .seg-group button { border: none; background: transparent; color: var(--muted); padding: 7px 13px; border-radius: 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-    .seg-group button.active { background: var(--accent-soft); color: var(--accent); }
+    .city-pills { display:flex; gap:7px; flex-wrap:wrap; margin-bottom:12px; }
+    .city-pill { border:1px solid var(--border); background:var(--surface-soft); color:var(--text); padding:6px 12px; border-radius:999px; font-size:12px; font-weight:700; cursor:pointer; transition:.2s; }
+    .city-pill:hover { border-color:var(--border-strong); background:var(--accent-soft); color:var(--accent); transform:translateY(-1px); }
+    .legend { display:flex; flex-wrap:wrap; gap:11px; font-size:12px; color:var(--muted); }
+    .legend span { display:inline-flex; align-items:center; gap:5px; }
+    .dot { width:9px; height:9px; border-radius:50%; display:inline-block; }
+    #pk-map { height:440px; width:100%; border-radius:15px; border:1px solid var(--border); }
+    .pulse-marker { position:relative; width:22px; height:22px; }
+    .pulse-marker b { position:absolute; inset:4px; border-radius:50%; background:var(--mc); border:2px solid #fff; box-shadow:0 0 10px var(--mc); }
+    .pulse-marker i { position:absolute; inset:0; border-radius:50%; background:var(--mc); opacity:.5; animation:ring 1.8s infinite; }
+    @keyframes ring { from{ transform:scale(.5); opacity:.7;} to{ transform:scale(2.2); opacity:0;} }
 
-    .hero-banner { background: linear-gradient(120deg, var(--accent-soft), rgba(2, 132, 199, 0.14)); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; margin-bottom: 18px; }
-    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 15px 16px; box-shadow: var(--shadow); }
-    .kpi-label { font-size: 11px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
-    .kpi-val { font-size: 28px; font-weight: 800; margin-top: 6px; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 18px; box-shadow: var(--shadow); }
-    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-    .grid-2 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
-    @media (max-width: 1040px) { .grid-2 { grid-template-columns: 1fr; } }
+    .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:13px; }
+    label { display:block; font-size:12px; font-weight:700; color:var(--muted); margin-bottom:6px; }
+    input, select, textarea { width:100%; padding:10px 13px; border-radius:11px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:13px; outline:none; font-family:inherit; transition:border-color .2s, box-shadow .2s; }
+    input:focus, select:focus, textarea:focus { border-color:var(--border-strong); box-shadow:0 0 0 4px var(--accent-soft); }
+    textarea { min-height:84px; resize:vertical; }
+    input[type="checkbox"] { width:auto; }
 
-    .city-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
-    .city-pill { border: 1px solid var(--border); background: var(--surface-soft); color: var(--text); padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
-    .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }
-    .legend span { display: inline-flex; align-items: center; gap: 5px; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; }
-    #pk-map { height: 430px; width: 100%; border-radius: 14px; border: 1px solid var(--border); }
+    .feed-item { background:var(--surface-soft); border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:12px; padding:11px 13px; margin-bottom:9px; font-size:13px; color:var(--text); animation:fadeUp .35s both; }
+    .chat-log { margin-top:12px; max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; }
+    .bubble-caller { align-self:flex-start; max-width:88%; background:var(--surface-hover); padding:9px 13px; border-radius:14px 14px 14px 4px; font-size:13px; }
+    .bubble-agent { align-self:flex-end; max-width:88%; background:var(--accent-soft); border:1px solid var(--border); padding:9px 13px; border-radius:14px 14px 4px 14px; font-size:13px; }
+    .media-preview { margin-top:8px; display:flex; gap:10px; flex-wrap:wrap; }
+    .media-preview img, .media-preview video { max-width:220px; max-height:150px; border-radius:12px; border:1px solid var(--border); object-fit:cover; }
 
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
-    input, select, textarea { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font-size: 13px; outline: none; }
-    textarea { min-height: 78px; resize: vertical; }
+    .table-wrap { overflow-x:auto; border-radius:13px; border:1px solid var(--border); }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { padding:11px 13px; border-bottom:1px solid var(--border); text-align:left; white-space:nowrap; color:var(--text); }
+    th { background:var(--table-head); color:#f8fafc; font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+    tbody tr { transition:background .15s; } tbody tr:hover td { background:var(--row-hover); }
+    tr.row-highlight td { background:var(--accent-soft); }
+    .empty { padding:26px; text-align:center; color:var(--muted); font-size:13px; }
 
-    .feed-item { background: var(--surface-soft); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 11px; padding: 10px 12px; margin-bottom: 8px; font-size: 13px; color: var(--text); }
-    .chat-log { margin-top: 12px; max-height: 185px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-    .bubble-caller { align-self: flex-start; max-width: 88%; background: var(--surface-hover); color: var(--text); padding: 9px 12px; border-radius: 12px; font-size: 13px; }
-    .bubble-agent { align-self: flex-end; max-width: 88%; background: var(--accent-soft); color: var(--text); border: 1px solid var(--border); padding: 9px 12px; border-radius: 12px; font-size: 13px; }
-    .media-preview { margin-top: 8px; display: flex; gap: 10px; flex-wrap: wrap; }
-    .media-preview img, .media-preview video { max-width: 220px; max-height: 150px; border-radius: 10px; border: 1px solid var(--border); object-fit: cover; }
+    .badge { padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; color:#fff; text-transform:uppercase; }
+    .sev { padding:2px 8px; border-radius:6px; font-size:10.5px; font-weight:800; letter-spacing:.04em; }
+    .sev-CRITICAL { background:rgba(239,68,68,.18); color:#f87171; } .sev-HIGH { background:rgba(245,158,11,.18); color:#fbbf24; } .sev-MEDIUM { background:rgba(14,165,233,.18); color:#38bdf8; } .sev-LOW { background:rgba(34,197,94,.18); color:#4ade80; }
+    .ch-badge { padding:2px 9px; border-radius:7px; font-size:10.5px; font-weight:700; background:var(--surface-hover); border:1px solid var(--border); }
+    .ch-call { background:rgba(14,165,233,.16); color:#38bdf8; border-color:rgba(56,189,248,.35); }
+    .ch-sms { background:rgba(245,158,11,.16); color:#fbbf24; border-color:rgba(251,191,36,.35); }
+    .ch-web { background:var(--accent-soft); color:var(--accent); border-color:rgba(94,234,212,.35); }
+    .auth-pill { padding:3px 9px; border-radius:7px; font-size:11px; font-weight:700; background:rgba(34,197,94,.16); color:#4ade80; }
+    .status-pill { padding:3px 10px; border-radius:7px; font-size:11px; font-weight:700; background:var(--surface-hover); }
+    .st-PENDING_APPROVAL { background:rgba(245,158,11,.18); color:#fbbf24; } .st-DISPATCHED { background:rgba(14,165,233,.18); color:#38bdf8; } .st-RESOLVED { background:rgba(34,197,94,.18); color:#4ade80; } .st-REJECTED { background:rgba(244,63,94,.18); color:#fb7185; }
+    .nearby-list { list-style:none; padding:0; margin:12px 0 0; }
+    .nearby-list li { display:flex; justify-content:space-between; align-items:center; padding:11px 13px; border-radius:12px; border:1px solid var(--border); background:var(--surface-soft); margin-bottom:8px; font-size:13px; animation:fadeUp .35s both; transition:.2s; }
+    .nearby-list li:hover { border-color:var(--border-strong); transform:translateX(4px); }
+    .nearby-list li.nearest { border-color:var(--border-strong); background:var(--accent-soft); }
 
-    .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; color: var(--text); }
-    th { background: var(--table-head); color: #f8fafc; font-size: 11px; text-transform: uppercase; }
-    tr:hover td { background: var(--row-hover); }
-    tr.row-highlight td { background: var(--accent-soft); }
+    /* Charts */
+    .donut-wrap { display:flex; align-items:center; gap:18px; flex-wrap:wrap; justify-content:center; }
+    .donut-legend { display:grid; gap:7px; font-size:12.5px; }
+    .donut-legend div { display:flex; align-items:center; gap:7px; color:var(--muted); } .donut-legend b { color:var(--text); margin-left:auto; padding-left:14px; }
+    .bar-row { display:grid; grid-template-columns:70px 1fr 34px; gap:10px; align-items:center; margin-bottom:12px; font-size:12.5px; color:var(--muted); }
+    .bar-track { height:11px; border-radius:99px; background:var(--surface-hover); overflow:hidden; } .bar-track i { display:block; height:100%; width:0; border-radius:99px; transition:width 1s cubic-bezier(.2,.8,.2,1); }
+    .bar-row b { color:var(--text); text-align:right; }
 
-    .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff; text-transform: uppercase; }
-    .ch-badge { padding: 2px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 700; background: var(--surface-hover); border: 1px solid var(--border); color: var(--text); }
-    .ch-call { background: rgba(2, 132, 199, 0.18); color: #38bdf8; border-color: rgba(56, 189, 248, 0.35); }
-    .ch-sms { background: rgba(217, 119, 6, 0.18); color: #fbbf24; border-color: rgba(251, 191, 36, 0.35); }
-    .ch-web { background: rgba(13, 148, 136, 0.18); color: var(--accent); border-color: rgba(94, 234, 212, 0.35); }
-    .auth-pill { padding: 3px 8px; border-radius: 7px; font-size: 11px; font-weight: 700; background: rgba(34, 197, 94, 0.18); color: #4ade80; }
-    .status-pill { padding: 3px 9px; border-radius: 7px; font-size: 11px; font-weight: 700; background: var(--surface-hover); color: var(--text); }
-    .nearby-list { list-style: none; padding: 0; margin: 10px 0 0; }
-    .nearby-list li { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-soft); margin-bottom: 8px; font-size: 13px; }
+    /* Reporter tracker */
+    .tracker { display:flex; align-items:center; margin:12px 0 4px; }
+    .tr-step { display:flex; flex-direction:column; align-items:center; gap:5px; font-size:10.5px; font-weight:700; color:var(--muted); flex:0 0 auto; }
+    .tr-dot { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; background:var(--surface-hover); border:2px solid var(--border); font-size:11px; }
+    .tr-step.done { color:var(--accent); } .tr-step.done .tr-dot { background:var(--accent); border-color:var(--accent); color:#04201c; }
+    .tr-line { flex:1; height:3px; background:var(--border); margin:0 6px 16px; border-radius:3px; } .tr-line.done { background:var(--accent); }
 
-    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(2, 6, 23, 0.65); align-items: center; justify-content: center; padding: 16px; }
-    .modal-card { width: 100%; max-width: 650px; max-height: 90vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 22px; box-shadow: var(--shadow); }
-    .detail-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-size: 13px; margin-bottom: 12px; }
-    .toast { position: fixed; right: 20px; bottom: 20px; z-index: 10000; display: none; background: var(--surface); color: var(--text); border: 1px solid var(--accent); border-radius: 12px; padding: 11px 16px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow); }
+    .modal-backdrop { display:none; position:fixed; inset:0; z-index:9999; background:rgba(2,6,23,.65); backdrop-filter:blur(6px); align-items:center; justify-content:center; padding:16px; }
+    .modal-card { width:100%; max-width:660px; max-height:90vh; overflow-y:auto; background:var(--surface-solid); border:1px solid var(--border); border-radius:22px; padding:24px; box-shadow:var(--shadow); animation:pop .25s ease; }
+    .detail-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; background:var(--surface-soft); border:1px solid var(--border); border-radius:14px; padding:14px; font-size:13px; margin-bottom:12px; }
+    .toast { position:fixed; right:22px; bottom:22px; z-index:10000; display:flex; align-items:center; gap:10px; background:var(--surface-solid); color:var(--text); border:1px solid var(--accent); border-radius:14px; padding:12px 18px; font-size:13px; font-weight:600; box-shadow:var(--shadow); transform:translateY(30px); opacity:0; pointer-events:none; transition:.35s cubic-bezier(.2,.8,.2,1); }
+    .toast.show { transform:none; opacity:1; }
+    .toast.err { border-color:#f43f5e; }
   </style>
 </head>
 <body>
 
-  <!-- SINGLE OPERATOR & REPORTER SIGN-IN SCREEN -->
+  <!-- ================= SINGLE SIGN-IN (Operator + Reporter) ================= -->
   <div class="auth-shell" id="auth-shell">
+    <div class="aurora"><i></i><i></i><i></i></div>
+
     <div class="auth-left">
       <div>
-        <div class="auth-brand">
-          <div class="auth-brand-box">R</div>
-          <span>RescueDesk AI</span>
-        </div>
-        <div style="margin-top: 76px;">
-          <h1>Automated emergency verification with human-in-the-loop dispatch.</h1>
+        <div class="auth-brand"><div class="auth-brand-box">R</div><span>RescueDesk AI</span></div>
+        <div style="margin-top:80px;">
+          <h1>Automated emergency verification with <span class="grad-text">human-in-the-loop</span> dispatch.</h1>
           <p>Incoming calls, SMS alerts, field notes, and uploaded photos or videos are analyzed by coordinated AI agents. Operators review one clear notification to dispatch or reject.</p>
-          <div class="auth-pills-hero">
-            <span>Dotted Station Routing</span>
-            <span>Web / Call / SMS Intake</span>
-            <span>High-Contrast Dark Mode</span>
+          <div class="auth-pills-hero"><span>🛰 Dotted Station Routing</span><span>📞 Web / Call / SMS Intake</span><span>🌙 High-Contrast Dark Mode</span></div>
+          <div class="hero-stats">
+            <div class="hero-stat"><b data-count="6">0</b><span>Stations</span></div>
+            <div class="hero-stat"><b data-count="3">0</b><span>Intake channels</span></div>
+            <div class="hero-stat"><b data-count="24">0</b><span>7 · Monitoring</span></div>
           </div>
         </div>
       </div>
@@ -201,13 +269,14 @@
     </div>
 
     <div class="auth-right">
-      <div class="auth-card">
+      <div class="auth-card" id="auth-card">
         <h2 id="auth-heading">Operator Sign In</h2>
         <p class="auth-sub" id="auth-sub">Access the live RescueDesk approval and dispatch console.</p>
 
-        <div class="role-switch">
-          <button type="button" class="role-btn active" id="role-operator-btn" onclick="selectLoginRole('OPERATOR')">Operator</button>
-          <button type="button" class="role-btn" id="role-reporter-btn" onclick="selectLoginRole('REPORTER')">Reporter</button>
+        <div class="role-switch" id="role-switch">
+          <div class="role-slider"></div>
+          <button type="button" class="role-btn active" id="role-operator-btn" onclick="selectLoginRole('OPERATOR')">🛡 Operator</button>
+          <button type="button" class="role-btn" id="role-reporter-btn" onclick="selectLoginRole('REPORTER')">📣 Reporter</button>
         </div>
 
         <div class="auth-mode-row">
@@ -216,30 +285,23 @@
         </div>
 
         <form id="signin-form" onsubmit="handleSignIn(event)">
-          <div class="field">
-            <label for="login-username">Username / Email</label>
-            <input id="login-username" type="text" value="admin" required />
+          <div class="field"><label for="login-username">Username / Email</label><input id="login-username" type="text" value="admin" autocomplete="username" required /></div>
+          <div class="field"><label for="login-password">Password</label>
+            <div class="pass-wrap"><input id="login-password" type="password" value="rescue123" autocomplete="current-password" required /><button type="button" class="pass-toggle" id="pass-toggle" onclick="togglePassVisibility()">Show</button></div>
           </div>
-          <div class="field">
-            <label for="login-password">Password</label>
-            <div class="pass-wrap">
-              <input id="login-password" type="password" value="rescue123" required />
-              <button type="button" class="pass-toggle" onclick="togglePassVisibility()">Show</button>
-            </div>
-          </div>
-          <button type="submit" class="auth-submit" id="auth-submit-btn">Sign In to Console</button>
+          <button type="submit" class="auth-submit">Sign In to Console →</button>
         </form>
 
         <form id="signup-form" style="display:none;" onsubmit="handleSignUp(event)">
           <div class="field"><label for="signup-name">Full Name</label><input id="signup-name" required /></div>
           <div class="field"><label for="signup-email">Email</label><input id="signup-email" type="email" required /></div>
           <div class="field"><label for="signup-password">Password</label><input id="signup-password" type="password" minlength="6" required /></div>
-          <button type="submit" class="auth-submit">Register Reporter</button>
+          <button type="submit" class="auth-submit">Register Reporter →</button>
         </form>
 
         <div class="demo-box" id="demo-creds-box">
           <b>Default Demo Credentials:</b><br />
-          Operator: <b>admin</b> / <b>rescue123</b> &nbsp;|&nbsp; Reporter: <b>reporter@rescuedesk.pk</b> / <b>user123</b>
+          Operator: <b>admin</b> / <b>rescue123</b><br />Reporter: <b>reporter@rescuedesk.pk</b> / <b>user123</b>
           <div class="demo-actions">
             <button type="button" class="btn btn-sm" onclick="selectLoginRole('OPERATOR')">Fill Operator</button>
             <button type="button" class="btn btn-sm" onclick="selectLoginRole('REPORTER')">Fill Reporter</button>
@@ -249,26 +311,24 @@
     </div>
   </div>
 
-  <!-- AUTHENTICATED WORKSPACE -->
+  <!-- ================= WORKSPACE ================= -->
   <div id="app-shell">
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark">RD</div>
-        <div>
-          <h1 id="portal-title">RescueDesk AI</h1>
-          <p id="portal-subtitle">Operator &amp; Reporter Console</p>
-        </div>
+        <div><h1 id="portal-title">RescueDesk AI</h1><p id="portal-subtitle">Operator &amp; Reporter Console</p></div>
       </div>
       <div class="topbar-controls">
         <div class="search-wrap operator-only" id="global-search-wrap">
           <span class="search-icon">🔍</span>
           <input id="dashboard-search" class="search-input" type="search" placeholder="Search ID, city, channel, station..." oninput="runGlobalSearch()" onfocus="runGlobalSearch()" />
+          <span class="kbd">/</span>
           <div class="global-search-results" id="global-search-results"></div>
         </div>
+        <span class="clock"><span class="live-dot"></span><span id="clock">--:--:--</span></span>
         <span class="user-chip" id="current-user-chip">User</span>
         <button class="btn btn-sm operator-only" onclick="toggleNotifications()">🔔 Alerts <span class="pill-count" id="notif-count">0</span></button>
-        <button class="btn btn-amber btn-sm operator-only" onclick="loadDemoData()">Load Demo</button>
-
+        <button class="btn btn-amber btn-sm operator-only" onclick="loadDemoData()">✨ Load Demo</button>
         <div class="menu-wrap" id="dots-menu-wrap">
           <button class="dots-btn" type="button" onclick="toggleDotsMenu()" title="More options">⋮</button>
           <div class="dots-dropdown" id="dots-dropdown">
@@ -286,32 +346,21 @@
     <nav class="nav-strip" id="main-nav"></nav>
 
     <main class="container">
-      <div id="notif-panel" class="card operator-only" style="display:none; border-color: var(--rose);">
-        <div class="card-head">
-          <h3>Operator Notifications</h3>
-          <div style="display:flex; gap:8px;">
-            <button class="btn btn-sm" onclick="markAllNotifsRead()">Mark All Read</button>
-            <button class="btn btn-sm" onclick="toggleNotifications()">Close</button>
-          </div>
+      <div id="notif-panel" class="card operator-only" style="display:none; border-color:var(--rose);">
+        <div class="card-head"><h3>🔔 Operator Notifications</h3>
+          <div style="display:flex; gap:8px;"><button class="btn btn-sm" onclick="markAllNotifsRead()">Mark All Read</button><button class="btn btn-sm" onclick="toggleNotifications()">Close</button></div>
         </div>
-        <div id="notif-list">All clear. No unread notifications.</div>
+        <div id="notif-list"></div>
       </div>
 
-      <div class="toolbar operator-only">
+      <div class="toolbar operator-only" id="op-toolbar">
         <div class="seg-group" id="report-tabs">
-          <button data-period="all" class="active">All Time</button>
-          <button data-period="daily">Daily</button>
-          <button data-period="weekly">Weekly</button>
-          <button data-period="monthly">Monthly</button>
+          <button data-period="all" class="active">All Time</button><button data-period="daily">Daily</button><button data-period="weekly">Weekly</button><button data-period="monthly">Monthly</button>
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <label for="status-filter" style="margin:0;">Status</label>
           <select id="status-filter" style="width:auto;" onchange="renderAll()">
-            <option value="ALL">All</option>
-            <option value="PENDING_APPROVAL">Pending Approval</option>
-            <option value="DISPATCHED">Dispatched</option>
-            <option value="RESOLVED">Resolved</option>
-            <option value="REJECTED">Rejected</option>
+            <option value="ALL">All</option><option value="PENDING_APPROVAL">Pending Approval</option><option value="DISPATCHED">Dispatched</option><option value="RESOLVED">Resolved</option><option value="REJECTED">Rejected</option>
           </select>
         </div>
       </div>
@@ -319,34 +368,26 @@
       <!-- OPERATOR: COMMAND & MAP -->
       <section id="sec-command" class="section operator-only">
         <div class="hero-banner">
-          <div>
-            <h2>Operator Command Center</h2>
-            <p>Incoming reports from <b>Website</b>, <b>Phone Call</b>, and <b>SMS</b> appear here for verification and dispatch.</p>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn btn-blue btn-sm" onclick="switchToSection('sec-dispatch')">Station Finder</button>
-            <button class="btn btn-sm" onclick="switchToSection('sec-reports')">Incident Log</button>
+          <div><h2>Operator Command Center</h2><p>Incoming reports from <b>Website</b>, <b>Phone Call</b>, and <b>SMS</b> appear here for verification and dispatch.</p></div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; position:relative; z-index:1;">
+            <button class="btn btn-blue btn-sm" onclick="switchToSection('sec-dispatch')">🚑 Station Finder</button>
+            <button class="btn btn-sm" onclick="switchToSection('sec-reports')">📋 Incident Log</button>
           </div>
         </div>
 
         <div class="kpi-grid">
-          <div class="kpi-card"><div class="kpi-label">Total</div><div class="kpi-val" id="kpi-total">0</div></div>
-          <div class="kpi-card"><div class="kpi-label">Pending HITL</div><div class="kpi-val" id="kpi-pending" style="color:#fbbf24">0</div></div>
-          <div class="kpi-card"><div class="kpi-label">Dispatched</div><div class="kpi-val" id="kpi-dispatched" style="color:#38bdf8">0</div></div>
-          <div class="kpi-card"><div class="kpi-label">Resolved</div><div class="kpi-val" id="kpi-resolved" style="color:var(--accent)">0</div></div>
-          <div class="kpi-card"><div class="kpi-label">Via Call / SMS</div><div class="kpi-val" id="kpi-channels">0</div></div>
+          <div class="kpi-card" style="--kc:#14b8a6"><div class="kpi-top"><div class="kpi-label">Total</div><div class="kpi-icon">📊</div></div><div class="kpi-val" id="kpi-total">0</div><div class="kpi-bar"><i id="kb-total"></i></div></div>
+          <div class="kpi-card" style="--kc:#f59e0b"><div class="kpi-top"><div class="kpi-label">Pending HITL</div><div class="kpi-icon">⏳</div></div><div class="kpi-val" id="kpi-pending" style="color:#fbbf24">0</div><div class="kpi-bar"><i id="kb-pending"></i></div></div>
+          <div class="kpi-card" style="--kc:#0ea5e9"><div class="kpi-top"><div class="kpi-label">Dispatched</div><div class="kpi-icon">🚑</div></div><div class="kpi-val" id="kpi-dispatched" style="color:#38bdf8">0</div><div class="kpi-bar"><i id="kb-dispatched"></i></div></div>
+          <div class="kpi-card" style="--kc:#22c55e"><div class="kpi-top"><div class="kpi-label">Resolved</div><div class="kpi-icon">✅</div></div><div class="kpi-val" id="kpi-resolved" style="color:#4ade80">0</div><div class="kpi-bar"><i id="kb-resolved"></i></div></div>
+          <div class="kpi-card" style="--kc:#8b5cf6"><div class="kpi-top"><div class="kpi-label">Via Call / SMS</div><div class="kpi-icon">📞</div></div><div class="kpi-val" id="kpi-channels">0</div><div class="kpi-bar"><i id="kb-channels"></i></div></div>
         </div>
 
         <div class="grid-2">
           <div class="card" style="margin-bottom:0;">
-            <div class="card-head">
-              <h2>Pakistan Geo-Command Map</h2>
+            <div class="card-head"><h2>🗺 Pakistan Geo-Command Map</h2>
               <div class="legend">
-                <span><i class="dot" style="background:#0284c7"></i>Flood</span>
-                <span><i class="dot" style="background:#dc2626"></i>Fire</span>
-                <span><i class="dot" style="background:#ea580c"></i>Accident</span>
-                <span><i class="dot" style="background:#7c3aed"></i>Quake</span>
-                <span><i class="dot" style="background:#db2777"></i>Medical</span>
+                <span><i class="dot" style="background:#0284c7"></i>Flood</span><span><i class="dot" style="background:#dc2626"></i>Fire</span><span><i class="dot" style="background:#ea580c"></i>Accident</span><span><i class="dot" style="background:#7c3aed"></i>Quake</span><span><i class="dot" style="background:#db2777"></i>Medical</span>
               </div>
             </div>
             <div class="city-pills">
@@ -356,28 +397,34 @@
               <button class="city-pill" onclick="focusCity(34.0151,71.5249,'Peshawar')">Peshawar</button>
               <button class="city-pill" onclick="focusCity(30.1575,71.5249,'Multan')">Multan</button>
               <button class="city-pill" onclick="focusCity(30.1798,66.9750,'Quetta')">Quetta</button>
+              <button class="city-pill" onclick="resetMap()">🇵🇰 All Pakistan</button>
             </div>
             <div id="pk-map"></div>
-            <p id="map-note" style="font-size:12px; color:var(--muted); margin:8px 0 0;">Click any marker to draw dotted routes to nearest stations.</p>
+            <p style="font-size:12px; color:var(--muted); margin:9px 0 0;">Click any marker to draw dotted routes to the nearest stations. Pulsing markers need operator approval.</p>
           </div>
 
           <div class="card" style="margin-bottom:0;">
-            <div class="card-head"><h3>HITL Approval Queue</h3></div>
+            <div class="card-head"><h3>⚡ HITL Approval Queue</h3></div>
             <div id="pending-queue"></div>
-            <div class="card-head" style="margin-top:14px;"><h3>Recent Dispatch Stream</h3></div>
+            <div class="card-head" style="margin-top:16px;"><h3>🛰 Recent Dispatch Stream</h3></div>
             <div id="live-activity-feed"></div>
           </div>
+        </div>
+
+        <div class="grid-3" style="margin-top:18px;">
+          <div class="card"><div class="card-head"><h3>Hazard Distribution</h3></div><div id="chart-hazard"></div></div>
+          <div class="card"><div class="card-head"><h3>Intake Channels</h3></div><div id="chart-channel"></div></div>
+          <div class="card"><div class="card-head"><h3>Status Pipeline</h3></div><div id="chart-status"></div></div>
         </div>
       </section>
 
       <!-- REPORT & FEEDBACK -->
       <section id="sec-report" class="section">
         <div class="card">
-          <div class="card-head">
-            <h3>Emergency Call / Voice Agent</h3>
+          <div class="card-head"><h3>🎙 Emergency Call / Voice Agent</h3>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <select id="voice-lang" style="width:auto;"><option value="ur-PK">Urdu (ur-PK)</option><option value="en-US">English (en-US)</option></select>
-              <label style="display:inline-flex; align-items:center; gap:5px; margin:0; cursor:pointer;"><input type="checkbox" id="voice-speak" checked style="width:auto;" /> Voice Reply</label>
+              <label style="display:inline-flex; align-items:center; gap:5px; margin:0; cursor:pointer;"><input type="checkbox" id="voice-speak" checked /> Voice Reply</label>
               <button type="button" class="btn btn-primary btn-sm" id="btn-voice-start" onclick="startVoiceAgent()">📞 Start Call / Mic</button>
               <button type="button" class="btn btn-danger btn-sm" id="btn-voice-stop" onclick="stopVoiceAgent()" disabled>End Call</button>
             </div>
@@ -392,35 +439,33 @@
         </div>
 
         <div class="card">
-          <div class="card-head">
-            <h2>Report Emergency</h2>
-            <button type="button" class="btn btn-blue btn-sm" onclick="useCurrentGPS()">Use GPS</button>
-          </div>
+          <div class="card-head"><h2>🚨 Report Emergency</h2><button type="button" class="btn btn-blue btn-sm" onclick="useCurrentGPS()">📍 Use GPS</button></div>
           <form id="report-form" onsubmit="submitEmergency(event)">
             <div class="form-grid">
               <div><label for="rep-channel">Intake Channel</label><select id="rep-channel"><option value="WEB">Website Form</option><option value="CALL">Phone Call</option><option value="SMS">SMS Message</option></select></div>
-              <div><label for="rep-hazard">Hazard</label><select id="rep-hazard"><option value="fire">Fire</option><option value="flood">Flood</option><option value="accident">Accident</option><option value="earthquake">Earthquake</option><option value="medical">Medical</option><option value="security">Security</option></select></div>
+              <div><label for="rep-hazard">Hazard</label><select id="rep-hazard"><option value="fire">🔥 Fire</option><option value="flood">🌊 Flood</option><option value="accident">🚗 Accident</option><option value="earthquake">🌍 Earthquake</option><option value="medical">🏥 Medical</option><option value="security">🛡 Security</option></select></div>
               <div><label for="rep-city">City</label><select id="rep-city" onchange="syncCityCoords()"><option value="Islamabad" data-lat="33.6844" data-lon="73.0479">Islamabad</option><option value="Rawalpindi" data-lat="33.5651" data-lon="73.0169">Rawalpindi</option><option value="Lahore" data-lat="31.5204" data-lon="74.3587">Lahore</option><option value="Karachi" data-lat="24.8607" data-lon="67.0011">Karachi</option><option value="Peshawar" data-lat="34.0151" data-lon="71.5249">Peshawar</option><option value="Multan" data-lat="30.1575" data-lon="71.5249">Multan</option><option value="Quetta" data-lat="30.1798" data-lon="66.9750">Quetta</option></select></div>
               <div><label for="rep-location">Landmark / Area</label><input id="rep-location" placeholder="e.g. Blue Area / Gulberg" required /></div>
               <div><label for="rep-lat">Latitude</label><input id="rep-lat" type="number" step="any" value="33.6844" required /></div>
               <div><label for="rep-lon">Longitude</label><input id="rep-lon" type="number" step="any" value="73.0479" required /></div>
             </div>
-            <div style="margin-top:12px;">
-              <label for="rep-media">Attach Photo or Video (Optional)</label>
-              <input id="rep-media" type="file" accept="image/*,video/*" onchange="previewMediaFile(this)" />
-              <div class="media-preview" id="rep-media-preview"></div>
-            </div>
+            <div style="margin-top:12px;"><label for="rep-media">Attach Photo or Video (Optional)</label><input id="rep-media" type="file" accept="image/*,video/*" onchange="previewMediaFile(this)" /><div class="media-preview" id="rep-media-preview"></div></div>
             <div style="margin-top:12px;"><label for="rep-desc">Description</label><textarea id="rep-desc" placeholder="Describe injuries, trapped citizens, smoke, or road blockage..." required></textarea></div>
             <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
-              <button type="submit" class="btn btn-primary">Submit Emergency</button>
+              <button type="submit" class="btn btn-primary">🚨 Submit Emergency</button>
               <button type="button" class="btn" onclick="previewNearbyFromForm()">Preview Nearest Units</button>
             </div>
           </form>
-          <div id="report-result" style="margin-top:10px;"></div>
+          <div id="report-result" style="margin-top:12px;"></div>
         </div>
 
         <div class="card reporter-only">
-          <div class="card-head"><h3>Service Feedback</h3><span style="font-size:12px; color:var(--muted);">Share feedback after rescue team arrives</span></div>
+          <div class="card-head"><h3>📍 My Reports</h3><span style="font-size:12px; color:var(--muted);">Live status of the emergencies you reported</span></div>
+          <div id="my-reports"></div>
+        </div>
+
+        <div class="card reporter-only">
+          <div class="card-head"><h3>⭐ Service Feedback</h3><span style="font-size:12px; color:var(--muted);">Share feedback after rescue team arrives</span></div>
           <form onsubmit="submitFeedback(event)">
             <div class="form-grid">
               <div><label for="rep-fb-incident">Incident Reference / Area</label><input id="rep-fb-incident" placeholder="e.g. INC-1042 or Gulberg" required /></div>
@@ -435,7 +480,7 @@
       <!-- OPERATOR: DISPATCH & STATIONS -->
       <section id="sec-dispatch" class="section operator-only">
         <div class="card">
-          <div class="card-head"><h2>Proximity Station Activation</h2></div>
+          <div class="card-head"><h2>🚑 Proximity Station Activation</h2></div>
           <div class="form-grid">
             <div><label for="disp-lat">Latitude</label><input id="disp-lat" type="number" step="any" value="31.5204" /></div>
             <div><label for="disp-lon">Longitude</label><input id="disp-lon" type="number" step="any" value="74.3587" /></div>
@@ -448,30 +493,20 @@
       <!-- OPERATOR: INCIDENT LOG & FEEDBACK -->
       <section id="sec-reports" class="section operator-only">
         <div class="card">
-          <div class="card-head">
-            <h2>Incident Log (Web, Call &amp; SMS)</h2>
+          <div class="card-head"><h2>📋 Incident Log (Web, Call &amp; SMS)</h2>
             <div style="display:flex; gap:8px; align-items:center;">
-              <select id="channel-filter" style="width:auto;" onchange="renderAll()">
-                <option value="ALL">All Channels</option><option value="WEB">Website</option><option value="CALL">Phone Call</option><option value="SMS">SMS</option>
-              </select>
+              <select id="channel-filter" style="width:auto;" onchange="renderAll()"><option value="ALL">All Channels</option><option value="WEB">Website</option><option value="CALL">Phone Call</option><option value="SMS">SMS</option></select>
               <span id="incident-count" style="font-size:12.5px; color:var(--muted); font-weight:700;">0 records</span>
             </div>
           </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>ID</th><th>Channel</th><th>Hazard</th><th>Location</th><th>Authenticity</th><th>Status</th><th>Unit</th><th>Media</th><th>Actions</th></tr></thead>
-              <tbody id="incidents-tbody"></tbody>
-            </table>
-          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>ID</th><th>Channel</th><th>Hazard</th><th>Severity</th><th>Location</th><th>Authenticity</th><th>Status</th><th>Unit</th><th>Media</th><th>Actions</th></tr></thead>
+            <tbody id="incidents-tbody"></tbody>
+          </table></div>
         </div>
-
         <div class="grid-2">
-          <div class="card" style="margin-bottom:0;">
-            <div class="card-head"><h3>Citizen Feedback Log</h3><span id="fb-stats" style="font-size:12px; color:var(--accent); font-weight:700;">Avg: 0.0/5</span></div>
-            <div id="fb-list"><div class="feed-item" style="color:var(--muted);">No feedback submitted yet.</div></div>
-          </div>
-          <div class="card" style="margin-bottom:0;">
-            <div class="card-head"><h3>Admin Escalation Contacts</h3></div>
+          <div class="card" style="margin-bottom:0;"><div class="card-head"><h3>💬 Citizen Feedback Log</h3><span id="fb-stats" style="font-size:12px; color:var(--accent); font-weight:700;">Avg: 0.0/5</span></div><div id="fb-list"></div></div>
+          <div class="card" style="margin-bottom:0;"><div class="card-head"><h3>☎ Admin Escalation Contacts</h3></div>
             <div class="feed-item"><b>NDMA Control Room:</b> +92-51-9205037</div>
             <div class="feed-item"><b>Rescue 1122 Punjab HQ:</b> 1122 / +92-42-99214021</div>
             <div class="feed-item"><b>Edhi National Center:</b> 115 / +92-21-32310066</div>
@@ -482,7 +517,7 @@
       <!-- OPERATOR: CREATE USERS -->
       <section id="sec-users" class="section operator-only">
         <div class="card">
-          <div class="card-head"><h2>Create User (Operators, Dispatchers &amp; Reporters)</h2></div>
+          <div class="card-head"><h2>👤 Create User (Operators &amp; Reporters)</h2></div>
           <form onsubmit="createUserAccount(event)">
             <div class="form-grid">
               <div><label for="nu-name">Full Name</label><input id="nu-name" required /></div>
@@ -493,8 +528,7 @@
             <button type="submit" class="btn btn-primary" style="margin-top:12px;">Create User</button>
           </form>
         </div>
-        <div class="card">
-          <div class="card-head"><h3>Registered Users</h3></div>
+        <div class="card"><div class="card-head"><h3>Registered Users</h3></div>
           <div class="table-wrap"><table><thead><tr><th>Name</th><th>Email / Username</th><th>Role</th></tr></thead><tbody id="users-tbody"></tbody></table></div>
         </div>
       </section>
@@ -510,362 +544,412 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const STORE_INCIDENTS = "rd_incidents_v4";
-    const STORE_USERS = "rd_users_v4";
-    const STORE_FEEDBACK = "rd_feedback_v4";
-    const HAZARD_COLORS = { flood: "#0284c7", fire: "#dc2626", accident: "#ea580c", earthquake: "#7c3aed", medical: "#db2777", security: "#64748b" };
-    const CITY_COORDS = { islamabad: [33.6844, 73.0479], rawalpindi: [33.5651, 73.0169], lahore: [31.5204, 74.3587], karachi: [24.8607, 67.0011], peshawar: [34.0151, 71.5249], multan: [30.1575, 71.5249], quetta: [30.1798, 66.9750] };
+    const STORE_INCIDENTS = "rd_incidents_v4", STORE_USERS = "rd_users_v4", STORE_FEEDBACK = "rd_feedback_v4", STORE_SESSION = "rd_session_v4";
+    const HAZARD_COLORS = { flood:"#0284c7", fire:"#dc2626", accident:"#ea580c", earthquake:"#7c3aed", medical:"#db2777", security:"#64748b" };
+    const HAZARD_ICONS = { flood:"🌊", fire:"🔥", accident:"🚗", earthquake:"🌍", medical:"🏥", security:"🛡" };
+    const CITY_COORDS = { islamabad:[33.6844,73.0479], rawalpindi:[33.5651,73.0169], lahore:[31.5204,74.3587], karachi:[24.8607,67.0011], peshawar:[34.0151,71.5249], multan:[30.1575,71.5249], quetta:[30.1798,66.9750] };
     const DEFAULT_USERS = [
-      { name: "Rescue Operator", email: "admin", password: "rescue123", role: "OPERATOR" },
-      { name: "Command Manager", email: "manager@rescuedesk.pk", password: "admin123", role: "OPERATOR" },
-      { name: "Field Reporter", email: "reporter@rescuedesk.pk", password: "user123", role: "REPORTER" }
+      { name:"Rescue Operator", email:"admin", password:"rescue123", role:"OPERATOR" },
+      { name:"Command Manager", email:"manager@rescuedesk.pk", password:"admin123", role:"OPERATOR" },
+      { name:"Field Reporter", email:"reporter@rescuedesk.pk", password:"user123", role:"REPORTER" }
     ];
     const STATIONS = [
-      { name: "Rescue 1122 HQ", city: "Lahore", lat: 31.5204, lon: 74.3587 },
-      { name: "PIMS Trauma Center", city: "Islamabad", lat: 33.7069, lon: 73.0551 },
-      { name: "Edhi Control", city: "Karachi", lat: 24.8607, lon: 67.0011 },
-      { name: "LRH Emergency", city: "Peshawar", lat: 34.0063, lon: 71.5446 },
-      { name: "Nishtar Trauma", city: "Multan", lat: 30.1811, lon: 71.4847 },
-      { name: "Quetta Civil Rescue", city: "Quetta", lat: 30.1798, lon: 66.9750 }
+      { name:"Rescue 1122 HQ", city:"Lahore", lat:31.5204, lon:74.3587 },
+      { name:"PIMS Trauma Center", city:"Islamabad", lat:33.7069, lon:73.0551 },
+      { name:"Edhi Control", city:"Karachi", lat:24.8607, lon:67.0011 },
+      { name:"LRH Emergency", city:"Peshawar", lat:34.0063, lon:71.5446 },
+      { name:"Nishtar Trauma", city:"Multan", lat:30.1811, lon:71.4847 },
+      { name:"Quetta Civil Rescue", city:"Quetta", lat:30.1798, lon:66.9750 }
     ];
 
     let currentUser = null, incidents = [], incidentStore = new Map(), highlightedId = null, attachedMedia = null;
     let voiceRecognition = null, voiceCallActive = false, pkMap = null, markerLayer = null, routeLayer = null;
-    let authMode = "signin", periodFilter = "all";
+    let authMode = "signin", periodFilter = "all", loginRole = "OPERATOR", lastPendingCount = 0, clockTimer = null;
+    let readNotifIds = new Set();
 
-    function readIncidents() { return JSON.parse(localStorage.getItem(STORE_INCIDENTS) || "[]"); }
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+    const readIncidents = () => { try { return JSON.parse(localStorage.getItem(STORE_INCIDENTS) || "[]"); } catch (_) { return []; } };
     function writeIncidents(list) { localStorage.setItem(STORE_INCIDENTS, JSON.stringify(list)); incidents = list; }
     function getUsers() {
-      const stored = JSON.parse(localStorage.getItem(STORE_USERS) || "null") || [];
+      let stored = []; try { stored = JSON.parse(localStorage.getItem(STORE_USERS) || "[]") || []; } catch (_) {}
       const merged = [...DEFAULT_USERS];
       stored.forEach(u => { if (!merged.some(m => m.email.toLowerCase() === String(u.email || "").toLowerCase())) merged.push(u); });
       localStorage.setItem(STORE_USERS, JSON.stringify(merged));
       return merged;
     }
 
-    function showToast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.style.display = "block"; clearTimeout(window._t); window._t = setTimeout(() => { el.style.display = "none"; }, 2800); }
-    function toggleDotsMenu() { document.getElementById("dots-dropdown").classList.toggle("open"); }
-    function closeDotsMenu() { document.getElementById("dots-dropdown").classList.remove("open"); }
+    function showToast(msg, isErr) {
+      const el = $("toast"); el.textContent = (isErr ? "⚠️ " : "✨ ") + msg; el.classList.toggle("err", !!isErr); el.classList.add("show");
+      clearTimeout(window._t); window._t = setTimeout(() => el.classList.remove("show"), 2800);
+    }
+    const toggleDotsMenu = () => $("dots-dropdown").classList.toggle("open");
+    const closeDotsMenu = () => $("dots-dropdown").classList.remove("open");
 
+    /* ---------- AUTH ---------- */
     function selectLoginRole(role) {
-      document.getElementById("role-operator-btn").classList.toggle("active", role === "OPERATOR");
-      document.getElementById("role-reporter-btn").classList.toggle("active", role === "REPORTER");
+      loginRole = role;
+      $("role-switch").classList.toggle("reporter", role === "REPORTER");
+      $("role-operator-btn").classList.toggle("active", role === "OPERATOR");
+      $("role-reporter-btn").classList.toggle("active", role === "REPORTER");
       if (authMode === "signin") {
-        document.getElementById("login-username").value = role === "OPERATOR" ? "admin" : "reporter@rescuedesk.pk";
-        document.getElementById("login-password").value = role === "OPERATOR" ? "rescue123" : "user123";
-        document.getElementById("auth-heading").textContent = role === "OPERATOR" ? "Operator Sign In" : "Reporter Sign In";
-        document.getElementById("auth-sub").textContent = role === "OPERATOR" ? "Access the live RescueDesk approval and dispatch console." : "Submit voice/GPS emergencies with photo or video evidence.";
+        $("login-username").value = role === "OPERATOR" ? "admin" : "reporter@rescuedesk.pk";
+        $("login-password").value = role === "OPERATOR" ? "rescue123" : "user123";
+        $("auth-heading").textContent = role === "OPERATOR" ? "Operator Sign In" : "Reporter Sign In";
+        $("auth-sub").textContent = role === "OPERATOR" ? "Access the live RescueDesk approval and dispatch console." : "Submit voice/GPS emergencies with photo or video evidence.";
       }
     }
-
     function toggleAuthMode() {
       authMode = authMode === "signin" ? "signup" : "signin";
-      document.getElementById("signin-form").style.display = authMode === "signin" ? "block" : "none";
-      document.getElementById("signup-form").style.display = authMode === "signup" ? "block" : "none";
-      document.getElementById("auth-heading").textContent = authMode === "signin" ? "Operator Sign In" : "Create Reporter Account";
-      document.getElementById("auth-mode-label").textContent = authMode === "signin" ? "Need a reporter account?" : "Already have an account?";
-      document.getElementById("auth-mode-toggle").textContent = authMode === "signin" ? "Create Reporter Account" : "Back to Sign In";
+      if (authMode === "signup") selectLoginRole("REPORTER");
+      $("signin-form").style.display = authMode === "signin" ? "block" : "none";
+      $("signup-form").style.display = authMode === "signup" ? "block" : "none";
+      $("demo-creds-box").style.display = authMode === "signin" ? "block" : "none";
+      $("auth-heading").textContent = authMode === "signin" ? (loginRole === "OPERATOR" ? "Operator Sign In" : "Reporter Sign In") : "Create Reporter Account";
+      $("auth-sub").textContent = authMode === "signin" ? "Access the live RescueDesk console." : "Register to report emergencies and track their status.";
+      $("auth-mode-label").textContent = authMode === "signin" ? "Need a reporter account?" : "Already have an account?";
+      $("auth-mode-toggle").textContent = authMode === "signin" ? "Create Reporter Account" : "Back to Sign In";
     }
-
-    function togglePassVisibility() { const inp = document.getElementById("login-password"); inp.type = inp.type === "password" ? "text" : "password"; }
+    function togglePassVisibility() { const i = $("login-password"); const show = i.type === "password"; i.type = show ? "text" : "password"; $("pass-toggle").textContent = show ? "Hide" : "Show"; }
+    function authError(msg) { showToast(msg, true); const c = $("auth-card"); c.classList.remove("shake"); void c.offsetWidth; c.classList.add("shake"); }
 
     function handleSignIn(e) {
       e.preventDefault();
-      const u = document.getElementById("login-username").value.trim().toLowerCase();
-      const p = document.getElementById("login-password").value;
+      const u = $("login-username").value.trim().toLowerCase(), p = $("login-password").value;
       const found = getUsers().find(x => x.email.toLowerCase() === u && x.password === p);
-      if (!found) return showToast("Invalid credentials");
-      currentUser = found; localStorage.setItem("rd_session_v4", JSON.stringify(found)); bootPortal();
+      if (!found) return authError("Invalid credentials");
+      if (found.role !== loginRole) return authError(`This is a ${found.role.toLowerCase()} account — switch the role tab`);
+      currentUser = found; localStorage.setItem(STORE_SESSION, JSON.stringify(found)); bootPortal();
     }
-
     function handleSignUp(e) {
       e.preventDefault();
-      const users = getUsers();
-      const email = document.getElementById("signup-email").value.trim().toLowerCase();
-      if (users.some(x => x.email.toLowerCase() === email)) return showToast("Account already exists");
-      const u = { name: document.getElementById("signup-name").value.trim(), email, password: document.getElementById("signup-password").value, role: "REPORTER" };
+      const users = getUsers(), email = $("signup-email").value.trim().toLowerCase();
+      if (users.some(x => x.email.toLowerCase() === email)) return authError("Account already exists");
+      const u = { name:$("signup-name").value.trim(), email, password:$("signup-password").value, role:"REPORTER" };
       users.push(u); localStorage.setItem(STORE_USERS, JSON.stringify(users));
-      currentUser = u; localStorage.setItem("rd_session_v4", JSON.stringify(u)); showToast("Reporter account created"); bootPortal();
+      currentUser = u; localStorage.setItem(STORE_SESSION, JSON.stringify(u)); showToast("Reporter account created"); bootPortal();
     }
-
     function handleLogout() {
-      localStorage.removeItem("rd_session_v4"); currentUser = null; closeDotsMenu();
-      document.getElementById("app-shell").style.display = "none"; document.getElementById("auth-shell").style.display = "grid";
+      localStorage.removeItem(STORE_SESSION); currentUser = null; closeDotsMenu(); clearInterval(clockTimer);
+      $("app-shell").style.display = "none"; $("auth-shell").style.display = "grid";
     }
-
     function createUserAccount(e) {
       e.preventDefault();
       if (currentUser?.role !== "OPERATOR") return;
-      const users = getUsers();
-      const email = document.getElementById("nu-email").value.trim().toLowerCase();
-      if (users.some(x => x.email.toLowerCase() === email)) return showToast("User already exists");
-      users.push({ name: document.getElementById("nu-name").value.trim(), email, password: document.getElementById("nu-password").value, role: document.getElementById("nu-role").value });
+      const users = getUsers(), email = $("nu-email").value.trim().toLowerCase();
+      if (users.some(x => x.email.toLowerCase() === email)) return showToast("User already exists", true);
+      users.push({ name:$("nu-name").value.trim(), email, password:$("nu-password").value, role:$("nu-role").value });
       localStorage.setItem(STORE_USERS, JSON.stringify(users)); e.target.reset(); renderUsersTable(); showToast("User created");
     }
-
     function renderUsersTable() {
-      const tb = document.getElementById("users-tbody");
-      if (tb) tb.innerHTML = getUsers().map(u => `<tr><td><b>${u.name}</b></td><td>${u.email}</td><td><span class="status-pill">${u.role}</span></td></tr>`).join("");
+      const tb = $("users-tbody");
+      if (tb) tb.innerHTML = getUsers().map(u => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td><span class="status-pill">${esc(u.role)}</span></td></tr>`).join("");
     }
 
+    /* ---------- THEME ---------- */
     function applySavedTheme() {
-      const saved = localStorage.getItem("rescuedesk_theme");
-      const current = (saved === "light" || saved === "dark") ? saved : "dark";
-      document.documentElement.setAttribute("data-theme", current);
-      const item = document.getElementById("theme-menu-item");
-      if (item) item.textContent = current === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode";
-      const mapEl = document.getElementById("pk-map");
-      if (mapEl) mapEl.style.filter = current === "dark" ? "invert(0.88) hue-rotate(180deg) saturate(0.85) brightness(0.95)" : "none";
+      const saved = localStorage.getItem("rescuedesk_theme"), cur = (saved === "light" || saved === "dark") ? saved : "dark";
+      document.documentElement.setAttribute("data-theme", cur);
+      const item = $("theme-menu-item"); if (item) item.textContent = cur === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode";
+      const m = $("pk-map"); if (m) m.style.filter = cur === "dark" ? "invert(.88) hue-rotate(180deg) saturate(.85) brightness(.95)" : "none";
     }
+    function toggleTheme() { const c = document.documentElement.getAttribute("data-theme") || "dark"; localStorage.setItem("rescuedesk_theme", c === "dark" ? "light" : "dark"); applySavedTheme(); }
 
-    function toggleTheme() {
-      const current = document.documentElement.getAttribute("data-theme") || "dark";
-      localStorage.setItem("rescuedesk_theme", current === "dark" ? "light" : "dark");
-      applySavedTheme();
-    }
-
+    /* ---------- BOOT ---------- */
     function bootPortal() {
-      document.getElementById("auth-shell").style.display = "none";
-      document.getElementById("app-shell").style.display = "block";
-      applySavedTheme();
+      $("auth-shell").style.display = "none"; $("app-shell").style.display = "block"; applySavedTheme();
       const isOp = currentUser.role === "OPERATOR";
-      document.getElementById("current-user-chip").textContent = `${currentUser.name} (${currentUser.role})`;
-      document.getElementById("portal-title").textContent = isOp ? "RescueDesk AI — Operator" : "RescueDesk AI — Reporter";
-      document.getElementById("portal-subtitle").textContent = isOp ? "Human-in-the-Loop Dispatch Console" : "Report Emergency & Send Feedback";
+      $("current-user-chip").textContent = `${currentUser.name} · ${currentUser.role}`;
+      $("portal-title").textContent = isOp ? "RescueDesk AI — Operator" : "RescueDesk AI — Reporter";
+      $("portal-subtitle").textContent = isOp ? "Human-in-the-Loop Dispatch Console" : "Report Emergency & Send Feedback";
       document.querySelectorAll(".operator-only").forEach(el => { el.style.display = isOp ? "" : "none"; });
       document.querySelectorAll(".reporter-only").forEach(el => { el.style.display = isOp ? "none" : ""; });
-      document.getElementById("main-nav").innerHTML = isOp
-        ? `<button class="nav-tab active" data-section="sec-command">Command &amp; Map</button><button class="nav-tab" data-section="sec-reports">Incident Log</button><button class="nav-tab" data-section="sec-dispatch">Dispatch &amp; Stations</button><button class="nav-tab" data-section="sec-report">Report Intake</button>`
-        : `<button class="nav-tab active" data-section="sec-report">Report &amp; Feedback</button>`;
+      $("notif-panel").style.display = "none";
+      $("main-nav").innerHTML = isOp
+        ? `<button class="nav-tab active" data-section="sec-command">🗺 Command &amp; Map</button><button class="nav-tab" data-section="sec-reports">📋 Incident Log</button><button class="nav-tab" data-section="sec-dispatch">🚑 Dispatch &amp; Stations</button><button class="nav-tab" data-section="sec-report">🚨 Report Intake</button>`
+        : `<button class="nav-tab active" data-section="sec-report">🚨 Report &amp; Feedback</button>`;
       switchToSection(isOp ? "sec-command" : "sec-report");
       initMapOnce();
       incidents = readIncidents();
-      if (!incidents.length) loadDemoData(true);
+      if (!incidents.length && isOp) loadDemoData(true);
       renderAll(); renderUsersTable(); renderFeedback();
+      clearInterval(clockTimer); tickClock(); clockTimer = setInterval(tickClock, 1000);
     }
+    function tickClock() { const el = $("clock"); if (el) el.textContent = new Date().toLocaleTimeString("en-GB", { timeZone:"Asia/Karachi" }) + " PKT"; }
 
+    /* ---------- MAP ---------- */
     function initMapOnce() {
       if (pkMap || typeof L === "undefined" || currentUser?.role !== "OPERATOR") return;
-      pkMap = L.map("pk-map", { minZoom: 4, maxZoom: 14 }).setView([30.3753, 69.3451], 6);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(pkMap);
-      markerLayer = L.layerGroup().addTo(pkMap);
-      routeLayer = L.layerGroup().addTo(pkMap);
+      pkMap = L.map("pk-map", { minZoom:4, maxZoom:14 }).setView([30.3753, 69.3451], 6);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom:19, attribution:"&copy; OpenStreetMap contributors" }).addTo(pkMap);
+      markerLayer = L.layerGroup().addTo(pkMap); routeLayer = L.layerGroup().addTo(pkMap);
+      applySavedTheme();
     }
-
+    function nearestStations(lat, lon, n = 2) { return [...STATIONS].sort((a,b) => Math.hypot(a.lat-lat, a.lon-lon) - Math.hypot(b.lat-lat, b.lon-lon)).slice(0, n); }
     function drawDottedRoutes(lat, lon) {
-      if (!routeLayer) return;
-      routeLayer.clearLayers();
-      const nearest = [...STATIONS].sort((a, b) => Math.hypot(a.lat - lat, a.lon - lon) - Math.hypot(b.lat - lat, b.lon - lon)).slice(0, 2);
-      nearest.forEach(st => {
-        L.polyline([[lat, lon], [st.lat, st.lon]], { color: "#0ea5e9", weight: 2.5, dashArray: "6, 8", opacity: 0.9 }).addTo(routeLayer);
-        L.circleMarker([st.lat, st.lon], { radius: 6, color: "#0f766e", fillColor: "#5eead4", fillOpacity: 0.9 }).bindTooltip(st.name).addTo(routeLayer);
+      if (!routeLayer) return; routeLayer.clearLayers();
+      nearestStations(lat, lon).forEach(st => {
+        L.polyline([[lat,lon],[st.lat,st.lon]], { color:"#0ea5e9", weight:2.5, dashArray:"6, 8", opacity:.9, className:"route-line" }).addTo(routeLayer);
+        L.circleMarker([st.lat, st.lon], { radius:7, color:"#0f766e", fillColor:"#5eead4", fillOpacity:.95 }).bindTooltip(st.name, { permanent:false }).addTo(routeLayer);
       });
     }
+    function focusCity(lat, lon, city) { if (pkMap) pkMap.flyTo([lat, lon], 11, { duration:1.2 }); drawDottedRoutes(lat, lon); showToast(`Focused ${city}`); }
+    function resetMap() { if (pkMap) pkMap.flyTo([30.3753, 69.3451], 6, { duration:1.2 }); if (routeLayer) routeLayer.clearLayers(); }
 
     function switchToSection(id) {
       document.querySelectorAll("#main-nav .nav-tab").forEach(t => t.classList.toggle("active", t.dataset.section === id));
       document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
-      document.getElementById(id)?.classList.add("active");
+      $(id)?.classList.add("active");
+      const tb = $("op-toolbar"); if (tb && currentUser?.role === "OPERATOR") tb.style.display = (id === "sec-command" || id === "sec-reports") ? "" : "none";
       if (id === "sec-command" && pkMap) setTimeout(() => pkMap.invalidateSize(), 120);
+      window.scrollTo({ top:0, behavior:"smooth" });
     }
 
-    function focusCity(lat, lon, city) { if (pkMap) pkMap.setView([lat, lon], 11); drawDottedRoutes(lat, lon); showToast(`Focused ${city}`); }
-    function syncCityCoords() { const o = document.getElementById("rep-city").selectedOptions[0]; document.getElementById("rep-lat").value = o.dataset.lat; document.getElementById("rep-lon").value = o.dataset.lon; }
-    function useCurrentGPS() { navigator.geolocation?.getCurrentPosition(p => { document.getElementById("rep-lat").value = p.coords.latitude.toFixed(5); document.getElementById("rep-lon").value = p.coords.longitude.toFixed(5); showToast("GPS updated"); }); }
-
+    /* ---------- FORMS ---------- */
+    function syncCityCoords() { const o = $("rep-city").selectedOptions[0]; $("rep-lat").value = o.dataset.lat; $("rep-lon").value = o.dataset.lon; }
+    function useCurrentGPS() {
+      if (!navigator.geolocation) return showToast("GPS not supported", true);
+      navigator.geolocation.getCurrentPosition(p => { $("rep-lat").value = p.coords.latitude.toFixed(5); $("rep-lon").value = p.coords.longitude.toFixed(5); showToast("GPS updated"); }, () => showToast("GPS permission denied", true));
+    }
     function previewMediaFile(input) {
-      const box = document.getElementById("rep-media-preview"); box.innerHTML = ""; attachedMedia = null;
+      const box = $("rep-media-preview"); box.innerHTML = ""; attachedMedia = null;
       const file = input.files?.[0]; if (!file) return;
       const reader = new FileReader();
       reader.onload = e => {
         const isVideo = file.type.startsWith("video/");
-        attachedMedia = { name: file.name, type: isVideo ? "video" : "image", dataUrl: e.target.result };
+        attachedMedia = { name:file.name, type:isVideo ? "video" : "image", dataUrl:e.target.result };
         box.innerHTML = isVideo ? `<video src="${e.target.result}" controls></video>` : `<img src="${e.target.result}" alt="Evidence" />`;
       };
       reader.readAsDataURL(file);
     }
-
     function channelBadge(ch) {
       const c = String(ch || "WEB").toUpperCase();
-      const cls = c === "CALL" ? "ch-call" : (c === "SMS" ? "ch-sms" : "ch-web");
-      const icon = c === "CALL" ? "📞" : (c === "SMS" ? "💬" : "🌐");
+      const cls = c === "CALL" ? "ch-call" : (c === "SMS" ? "ch-sms" : "ch-web"), icon = c === "CALL" ? "📞" : (c === "SMS" ? "💬" : "🌐");
       return `<span class="ch-badge ${cls}">${icon} ${c}</span>`;
     }
+    const nowStr = () => new Date().toISOString().slice(0,16).replace("T"," ");
 
     function loadDemoData(silent = false) {
-      const now = new Date().toISOString().slice(0, 16).replace("T", " ");
+      const now = nowStr();
       writeIncidents([
-        { id: "DM-101", channel: "CALL", hazard: "fire", location: "Gulberg Market, Lahore", lat: 31.515, lon: 74.35, severity: "CRITICAL", status: "PENDING_APPROVAL", unit: "Awaiting Dispatch", reporter: "reporter@rescuedesk.pk", created_at: now, description: "Basement fire reported via phone call.", authenticity: { verdict: "LIKELY_TRUE" } },
-        { id: "DM-102", channel: "WEB", hazard: "accident", location: "Blue Area, Islamabad", lat: 33.71, lon: 73.06, severity: "HIGH", status: "DISPATCHED", unit: "PIMS Trauma", reporter: "admin", created_at: now, description: "Expressway collision.", authenticity: { verdict: "LIKELY_TRUE" } },
-        { id: "DM-103", channel: "SMS", hazard: "flood", location: "Clifton Underpass, Karachi", lat: 24.83, lon: 67.03, severity: "HIGH", status: "PENDING_APPROVAL", unit: "Awaiting Dispatch", reporter: "reporter@rescuedesk.pk", created_at: now, description: "Flash flooding reported via SMS.", authenticity: { verdict: "LIKELY_TRUE" } }
+        { id:"DM-101", channel:"CALL", hazard:"fire", location:"Gulberg Market, Lahore", lat:31.515, lon:74.35, severity:"CRITICAL", status:"PENDING_APPROVAL", unit:"Awaiting Dispatch", reporter:"reporter@rescuedesk.pk", created_at:now, description:"Basement fire reported via phone call.", authenticity:{ verdict:"LIKELY_TRUE" } },
+        { id:"DM-102", channel:"WEB", hazard:"accident", location:"Blue Area, Islamabad", lat:33.71, lon:73.06, severity:"HIGH", status:"DISPATCHED", unit:"PIMS Trauma", reporter:"admin", created_at:now, description:"Expressway collision.", authenticity:{ verdict:"LIKELY_TRUE" } },
+        { id:"DM-103", channel:"SMS", hazard:"flood", location:"Clifton Underpass, Karachi", lat:24.83, lon:67.03, severity:"HIGH", status:"PENDING_APPROVAL", unit:"Awaiting Dispatch", reporter:"reporter@rescuedesk.pk", created_at:now, description:"Flash flooding reported via SMS.", authenticity:{ verdict:"LIKELY_TRUE" } },
+        { id:"DM-104", channel:"WEB", hazard:"medical", location:"Hayatabad, Peshawar", lat:34.0, lon:71.45, severity:"MEDIUM", status:"RESOLVED", unit:"LRH Emergency", reporter:"admin", created_at:now, description:"Medical emergency resolved on site.", authenticity:{ verdict:"LIKELY_TRUE" } }
       ]);
       if (!silent) showToast("Demo incidents loaded"); renderAll();
     }
 
     function appendChat(sender, text) {
-      const box = document.getElementById("voice-conversation"); const d = document.createElement("div");
-      d.className = sender === "caller" ? "bubble-caller" : "bubble-agent"; d.innerHTML = `<b>${sender === "caller" ? "Caller" : "Agent"}:</b> ${text}`;
+      const box = $("voice-conversation"), d = document.createElement("div");
+      d.className = sender === "caller" ? "bubble-caller" : "bubble-agent"; d.innerHTML = `<b>${sender === "caller" ? "Caller" : "Agent"}:</b> ${esc(text)}`;
       box.appendChild(d); box.scrollTop = box.scrollHeight;
     }
-
     function startVoiceAgent() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) return showToast("Mic unavailable; type transcript below.");
-      voiceRecognition = new SR(); voiceRecognition.lang = document.getElementById("voice-lang").value; voiceRecognition.continuous = true;
-      voiceRecognition.onstart = () => { voiceCallActive = true; document.getElementById("btn-voice-start").disabled = true; document.getElementById("btn-voice-stop").disabled = false; document.getElementById("voice-status").innerHTML = "<b>Status:</b> LIVE CALL — Listening..."; };
-      voiceRecognition.onresult = ev => { document.getElementById("voice-transcript").value = Array.from(ev.results).map(r => r[0].transcript).join(" ").trim(); };
-      voiceRecognition.onend = () => { document.getElementById("btn-voice-start").disabled = false; document.getElementById("btn-voice-stop").disabled = true; if (voiceCallActive) { voiceCallActive = false; parseVoiceToForm(); } };
+      if (!SR) return showToast("Mic unavailable; type transcript below.", true);
+      voiceRecognition = new SR(); voiceRecognition.lang = $("voice-lang").value; voiceRecognition.continuous = true;
+      voiceRecognition.onstart = () => { voiceCallActive = true; $("btn-voice-start").disabled = true; $("btn-voice-stop").disabled = false; $("voice-status").innerHTML = "<b>Status:</b> 🔴 LIVE CALL — Listening..."; };
+      voiceRecognition.onresult = ev => { $("voice-transcript").value = Array.from(ev.results).map(r => r[0].transcript).join(" ").trim(); };
+      voiceRecognition.onend = () => { $("btn-voice-start").disabled = false; $("btn-voice-stop").disabled = true; $("voice-status").innerHTML = "<b>Status:</b> Idle"; if (voiceCallActive) { voiceCallActive = false; parseVoiceToForm(); } };
       voiceRecognition.start();
     }
     function stopVoiceAgent() { voiceCallActive = false; try { voiceRecognition?.stop(); } catch (_) {} parseVoiceToForm(); }
-
     function parseVoiceToForm() {
-      const raw = (document.getElementById("voice-transcript").value || "").trim();
-      if (!raw) return showToast("Enter transcript first"), false;
-      const l = raw.toLowerCase();
-      const hazard = /(fire|aag|smoke|آگ)/.test(l + raw) ? "fire" : /(flood|سیلاب)/.test(l + raw) ? "flood" : /(accident|crash|حادثہ)/.test(l + raw) ? "accident" : /(quake|زلزلہ)/.test(l + raw) ? "earthquake" : /(medical|ambulance|ایمبولینس)/.test(l + raw) ? "medical" : "security";
-      document.getElementById("rep-channel").value = "CALL"; document.getElementById("rep-hazard").value = hazard;
-      document.getElementById("rep-desc").value = `[Call] ${raw}`;
-      if (!document.getElementById("rep-location").value.trim()) document.getElementById("rep-location").value = `${document.getElementById("rep-city").value} (Call)`;
-      appendChat("caller", raw); appendChat("agent", `Detected ${hazard.toUpperCase()} via Call. Ready to submit.`); return true;
+      const raw = ($("voice-transcript").value || "").trim();
+      if (!raw) { showToast("Enter transcript first", true); return false; }
+      const l = raw.toLowerCase(), t = l + raw;
+      const hazard = /(fire|aag|smoke|آگ)/.test(t) ? "fire" : /(flood|سیلاب)/.test(t) ? "flood" : /(accident|crash|حادثہ)/.test(t) ? "accident" : /(quake|زلزلہ)/.test(t) ? "earthquake" : /(medical|ambulance|ایمبولینس)/.test(t) ? "medical" : "security";
+      $("rep-channel").value = "CALL"; $("rep-hazard").value = hazard; $("rep-desc").value = `[Call] ${raw}`;
+      if (!$("rep-location").value.trim()) $("rep-location").value = `${$("rep-city").value} (Call)`;
+      appendChat("caller", raw); const reply = `Detected ${hazard.toUpperCase()} via Call. Ready to submit.`; appendChat("agent", reply);
+      if ($("voice-speak").checked && window.speechSynthesis) { try { speechSynthesis.speak(new SpeechSynthesisUtterance(reply)); } catch (_) {} }
+      return true;
     }
-    function submitVoiceEmergency() { if (!parseVoiceToForm()) return; submitEmergency(new Event("submit")); }
+    function submitVoiceEmergency() { if (!parseVoiceToForm()) return; submitEmergency({ preventDefault() {} }); }
 
     async function submitEmergency(e) {
       e.preventDefault();
+      const sev = { fire:"CRITICAL", earthquake:"CRITICAL", flood:"HIGH", accident:"HIGH", medical:"HIGH", security:"MEDIUM" }[$("rep-hazard").value] || "HIGH";
       const inc = {
-        id: `INC-${Date.now().toString().slice(-4)}`, channel: document.getElementById("rep-channel").value,
-        hazard: document.getElementById("rep-hazard").value,
-        location: `${document.getElementById("rep-location").value.trim()}, ${document.getElementById("rep-city").value}`,
-        lat: Number(document.getElementById("rep-lat").value), lon: Number(document.getElementById("rep-lon").value),
-        severity: "HIGH", status: "PENDING_APPROVAL", unit: "Awaiting Dispatch", reporter: currentUser.email,
-        created_at: new Date().toISOString().slice(0, 16).replace("T", " "),
-        description: document.getElementById("rep-desc").value.trim(), media: attachedMedia, authenticity: { verdict: "LIKELY_TRUE" }
+        id:`INC-${Date.now().toString().slice(-4)}`, channel:$("rep-channel").value, hazard:$("rep-hazard").value,
+        location:`${$("rep-location").value.trim()}, ${$("rep-city").value}`,
+        lat:Number($("rep-lat").value), lon:Number($("rep-lon").value),
+        severity:sev, status:"PENDING_APPROVAL", unit:"Awaiting Dispatch", reporter:currentUser.email,
+        created_at:nowStr(), description:$("rep-desc").value.trim(), media:attachedMedia, authenticity:{ verdict:"LIKELY_TRUE" }
       };
       const list = readIncidents(); list.unshift(inc); writeIncidents(list);
-      try {
-        const fd = new FormData();
-        fd.append("zone", inc.location); fd.append("source", inc.channel); fd.append("note", inc.description);
-        await fetch("/api/v1/incidents", { method: "POST", body: fd });
-      } catch (_) {}
-      document.getElementById("report-form").reset(); document.getElementById("rep-media-preview").innerHTML = ""; attachedMedia = null;
-      document.getElementById("report-result").innerHTML = `<div class="feed-item"><b>Submitted #${inc.id} (${inc.channel}):</b> Sent to Operator queue.</div>`;
+      try { const fd = new FormData(); fd.append("zone", inc.location); fd.append("source", inc.channel); fd.append("note", inc.description); await fetch("/api/v1/incidents", { method:"POST", body:fd }); } catch (_) {}
+      $("report-form").reset(); $("rep-media-preview").innerHTML = ""; attachedMedia = null; syncCityCoords();
+      $("report-result").innerHTML = `<div class="feed-item"><b>✅ Submitted #${esc(inc.id)} (${esc(inc.channel)}):</b> Sent to Operator queue.</div>`;
       showToast(`Report #${inc.id} submitted`); renderAll();
     }
 
-    function previewNearbyFromForm() { renderStationsTo(document.getElementById("rep-lat").value, document.getElementById("rep-lon").value, "report-result"); }
-    function activateStationsManual() { renderStationsTo(document.getElementById("disp-lat").value, document.getElementById("disp-lon").value, "dispatch-stations-output"); }
+    function previewNearbyFromForm() { renderStationsTo($("rep-lat").value, $("rep-lon").value, "report-result"); }
+    function activateStationsManual() { renderStationsTo($("disp-lat").value, $("disp-lon").value, "dispatch-stations-output"); }
     function renderStationsTo(lat, lon, targetId) {
-      document.getElementById(targetId).innerHTML = `<ul class="nearby-list">` + STATIONS.map(s => `<li><span><b>${s.name}</b> • ${s.city}</span><b style="color:var(--accent);">${(Math.hypot(s.lat - Number(lat), s.lon - Number(lon)) * 111).toFixed(1)} km</b></li>`).join("") + `</ul>`;
+      const sorted = STATIONS.map(s => ({ ...s, km:Math.hypot(s.lat-Number(lat), s.lon-Number(lon)) * 111 })).sort((a,b) => a.km - b.km);
+      $(targetId).innerHTML = `<ul class="nearby-list">` + sorted.map((s,i) => `<li class="${i===0 ? "nearest" : ""}" style="animation-delay:${i*60}ms"><span>${i===0 ? "🥇 " : ""}<b>${esc(s.name)}</b> • ${esc(s.city)}</span><b style="color:var(--accent);">${s.km.toFixed(1)} km</b></li>`).join("") + `</ul>`;
     }
 
     function decideIncident(id, action) {
-      const list = readIncidents(); const inc = list.find(x => String(x.id) === String(id)); if (!inc) return;
-      if (action === "approve") { inc.status = "DISPATCHED"; inc.unit = "Rescue 1122 Unit"; }
-      else if (action === "resolve") { inc.status = "RESOLVED"; }
+      const list = readIncidents(), inc = list.find(x => String(x.id) === String(id)); if (!inc) return;
+      if (action === "approve") { const st = nearestStations(inc.lat || 0, inc.lon || 0, 1)[0]; inc.status = "DISPATCHED"; inc.unit = st ? st.name : "Rescue 1122 Unit"; }
+      else if (action === "resolve") inc.status = "RESOLVED";
       else { inc.status = "REJECTED"; inc.unit = "N/A"; }
-      writeIncidents(list); showToast(`#${id} → ${inc.status}`); renderAll();
+      writeIncidents(list); showToast(`#${id} → ${inc.status.replace("_"," ")}`); renderAll();
+    }
+    function syncFromStore() { incidents = readIncidents(); renderAll(); renderFeedback(); showToast("Snapshot synced"); }
+
+    /* ---------- FILTERS ---------- */
+    function inPeriod(i) {
+      if (periodFilter === "all") return true;
+      const t = new Date(String(i.created_at || "").replace(" ", "T")).getTime(); if (isNaN(t)) return true;
+      const days = { daily:1, weekly:7, monthly:30 }[periodFilter]; return Date.now() - t <= days * 86400000 + 60000 * 600;
     }
 
-    function syncFromStore() { incidents = readIncidents(); renderAll(); showToast("Snapshot synced"); }
+    /* ---------- COUNT-UP + CHARTS ---------- */
+    function animateNum(el, to) {
+      if (!el) return; const from = Number(el.dataset.v || 0); el.dataset.v = to; if (from === to) { el.textContent = to; return; }
+      const t0 = performance.now(), dur = 700;
+      (function step(t) { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = Math.round(from + (to - from) * e); if (p < 1) requestAnimationFrame(step); })(t0);
+    }
+    function setBar(id, val, total) { const el = $(id); if (el) el.style.width = (total ? Math.round(val / total * 100) : 0) + "%"; }
+    function donut(data) {
+      const total = data.reduce((a,b) => a + b.v, 0);
+      if (!total) return `<div class="empty">No data yet</div>`;
+      const R = 52, C = 2 * Math.PI * R; let off = 0;
+      const segs = data.filter(d => d.v).map(d => { const len = d.v / total * C; const s = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${d.c}" stroke-width="18" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)" stroke-linecap="butt"><title>${esc(d.k)}: ${d.v}</title></circle>`; off += len; return s; }).join("");
+      return `<div class="donut-wrap"><svg width="140" height="140" viewBox="0 0 140 140"><circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--surface-hover)" stroke-width="18"/>${segs}<text x="70" y="68" text-anchor="middle" fill="var(--text)" font-size="24" font-weight="800">${total}</text><text x="70" y="86" text-anchor="middle" fill="var(--muted)" font-size="10" font-weight="700">INCIDENTS</text></svg><div class="donut-legend">${data.map(d => `<div><i class="dot" style="background:${d.c}"></i>${esc(d.k)}<b>${d.v}</b></div>`).join("")}</div></div>`;
+    }
+    function bars(rows) {
+      const max = Math.max(1, ...rows.map(r => r.v));
+      const html = rows.map(r => `<div class="bar-row"><span>${esc(r.k)}</span><div class="bar-track"><i style="background:${r.c}" data-w="${Math.round(r.v / max * 100)}"></i></div><b>${r.v}</b></div>`).join("");
+      return html;
+    }
+    function growBars(root) { requestAnimationFrame(() => requestAnimationFrame(() => root.querySelectorAll("[data-w]").forEach(el => el.style.width = el.dataset.w + "%"))); }
 
+    /* ---------- RENDER ---------- */
     function renderAll() {
       incidents = readIncidents(); incidentStore.clear(); incidents.forEach(i => incidentStore.set(String(i.id), i));
-      const chFilter = document.getElementById("channel-filter")?.value || "ALL";
-      const stFilter = document.getElementById("status-filter")?.value || "ALL";
-      const filtered = incidents.filter(i => (chFilter === "ALL" || (i.channel || "WEB") === chFilter) && (stFilter === "ALL" || i.status === stFilter));
+      if (!currentUser) return;
+      if (currentUser.role === "REPORTER") { renderMyReports(); return; }
 
-      document.getElementById("kpi-total").textContent = incidents.length;
-      document.getElementById("kpi-pending").textContent = incidents.filter(i => i.status === "PENDING_APPROVAL").length;
-      document.getElementById("kpi-dispatched").textContent = incidents.filter(i => i.status === "DISPATCHED").length;
-      document.getElementById("kpi-resolved").textContent = incidents.filter(i => i.status === "RESOLVED").length;
-      document.getElementById("kpi-channels").textContent = incidents.filter(i => ["CALL", "SMS"].includes(i.channel)).length;
-      document.getElementById("notif-count").textContent = incidents.filter(i => i.status === "PENDING_APPROVAL").length;
-      document.getElementById("incident-count").textContent = `${filtered.length} records`;
+      const chFilter = $("channel-filter")?.value || "ALL", stFilter = $("status-filter")?.value || "ALL";
+      const scoped = incidents.filter(inPeriod);
+      const filtered = scoped.filter(i => (chFilter === "ALL" || (i.channel || "WEB") === chFilter) && (stFilter === "ALL" || i.status === stFilter));
+      const cnt = s => scoped.filter(i => i.status === s).length, tot = scoped.length;
+      const pending = cnt("PENDING_APPROVAL"), via = scoped.filter(i => ["CALL","SMS"].includes(i.channel)).length;
 
-      const q = document.getElementById("pending-queue");
-      if (q) {
-        const pending = incidents.filter(i => i.status === "PENDING_APPROVAL");
-        q.innerHTML = pending.length ? pending.map(i => `<div class="feed-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div><b>#${i.id}</b> ${channelBadge(i.channel)}<br><span style="color:var(--muted);font-size:12px;">${i.location}</span></div><div style="display:flex;gap:5px;"><button class="btn btn-primary btn-sm" data-action="approve" data-id="${i.id}">Dispatch</button><button class="btn btn-danger btn-sm" data-action="reject" data-id="${i.id}">Reject</button></div></div>`).join("") : `<div class="feed-item" style="color:var(--muted);">No pending approvals.</div>`;
-      }
-      const feed = document.getElementById("live-activity-feed");
-      if (feed) feed.innerHTML = incidents.slice(0, 4).map(i => `<div class="feed-item" style="border-left-color:#38bdf8;"><b>#${i.id}</b> ${channelBadge(i.channel)} • ${i.status}</div>`).join("");
-      const tb = document.getElementById("incidents-tbody");
-      if (tb) tb.innerHTML = filtered.map(i => {
-        const btn = i.status === "RESOLVED" ? `<button class="btn btn-sm" disabled>Resolved</button>` : (i.status === "DISPATCHED" ? `<button class="btn btn-done btn-sm" data-action="resolve" data-id="${i.id}">Mark Resolved</button>` : `<button class="btn btn-primary btn-sm" data-action="approve" data-id="${i.id}">Dispatch</button>`);
-        return `<tr class="${highlightedId === String(i.id) ? "row-highlight" : ""}"><td><b>#${i.id}</b></td><td>${channelBadge(i.channel)}</td><td><span class="badge" style="background:${HAZARD_COLORS[i.hazard] || "#64748b"}">${i.hazard}</span></td><td>${i.location}</td><td><span class="auth-pill">${i.authenticity?.verdict || "LIKELY_TRUE"}</span></td><td><span class="status-pill">${i.status}</span></td><td>${i.unit}</td><td>${i.media ? (i.media.type === "video" ? "🎥 Video" : "🖼 Photo") : "-"}</td><td style="display:flex;gap:5px;"><button class="btn btn-sm" data-action="details" data-id="${i.id}">Details</button>${btn}</td></tr>`;
-      }).join("");
+      animateNum($("kpi-total"), tot); animateNum($("kpi-pending"), pending); animateNum($("kpi-dispatched"), cnt("DISPATCHED")); animateNum($("kpi-resolved"), cnt("RESOLVED")); animateNum($("kpi-channels"), via);
+      setBar("kb-total", tot, tot || 1); setBar("kb-pending", pending, tot); setBar("kb-dispatched", cnt("DISPATCHED"), tot); setBar("kb-resolved", cnt("RESOLVED"), tot); setBar("kb-channels", via, tot);
+      const nc = $("notif-count"); nc.textContent = pending; if (pending > lastPendingCount) { nc.classList.remove("bump"); void nc.offsetWidth; nc.classList.add("bump"); } lastPendingCount = pending;
+      $("incident-count").textContent = `${filtered.length} records`;
+      renderNotifs();
+
+      const q = $("pending-queue"), pend = scoped.filter(i => i.status === "PENDING_APPROVAL");
+      q.innerHTML = pend.length ? pend.map(i => `<div class="feed-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-left-color:${HAZARD_COLORS[i.hazard] || "#64748b"}"><div><b>${HAZARD_ICONS[i.hazard] || "🚨"} #${esc(i.id)}</b> ${channelBadge(i.channel)} <span class="sev sev-${esc(i.severity)}">${esc(i.severity)}</span><br><span style="color:var(--muted);font-size:12px;">${esc(i.location)}</span></div><div style="display:flex;gap:5px;"><button class="btn btn-primary btn-sm" data-action="approve" data-id="${esc(i.id)}">Dispatch</button><button class="btn btn-danger btn-sm" data-action="reject" data-id="${esc(i.id)}">Reject</button></div></div>`).join("") : `<div class="feed-item" style="color:var(--muted);">🎉 No pending approvals.</div>`;
+      $("live-activity-feed").innerHTML = scoped.slice(0, 5).map((i,k) => `<div class="feed-item" style="border-left-color:#38bdf8;animation-delay:${k*50}ms"><b>#${esc(i.id)}</b> ${channelBadge(i.channel)} • <span class="status-pill st-${esc(i.status)}">${esc(i.status.replace("_"," "))}</span><div style="color:var(--muted);font-size:11.5px;margin-top:3px;">${esc(i.location)}</div></div>`).join("") || `<div class="feed-item" style="color:var(--muted);">No activity yet.</div>`;
+
+      $("incidents-tbody").innerHTML = filtered.length ? filtered.map(i => {
+        const btn = i.status === "RESOLVED" ? `<button class="btn btn-sm" disabled>Resolved</button>` : i.status === "DISPATCHED" ? `<button class="btn btn-done btn-sm" data-action="resolve" data-id="${esc(i.id)}">Mark Resolved</button>` : i.status === "REJECTED" ? `<button class="btn btn-sm" disabled>Rejected</button>` : `<button class="btn btn-primary btn-sm" data-action="approve" data-id="${esc(i.id)}">Dispatch</button>`;
+        return `<tr class="${highlightedId === String(i.id) ? "row-highlight" : ""}"><td><b>#${esc(i.id)}</b></td><td>${channelBadge(i.channel)}</td><td><span class="badge" style="background:${HAZARD_COLORS[i.hazard] || "#64748b"}">${esc(i.hazard)}</span></td><td><span class="sev sev-${esc(i.severity)}">${esc(i.severity || "-")}</span></td><td>${esc(i.location)}</td><td><span class="auth-pill">${esc(i.authenticity?.verdict || "LIKELY_TRUE")}</span></td><td><span class="status-pill st-${esc(i.status)}">${esc(i.status.replace("_"," "))}</span></td><td>${esc(i.unit)}</td><td>${i.media ? (i.media.type === "video" ? "🎥 Video" : "🖼 Photo") : "-"}</td><td style="display:flex;gap:5px;"><button class="btn btn-sm" data-action="details" data-id="${esc(i.id)}">Details</button>${btn}</td></tr>`;
+      }).join("") : `<tr><td colspan="10" class="empty">No incidents match these filters.</td></tr>`;
+
+      // charts
+      const hz = Object.keys(HAZARD_COLORS).map(k => ({ k:k[0].toUpperCase() + k.slice(1), v:scoped.filter(i => i.hazard === k).length, c:HAZARD_COLORS[k] }));
+      $("chart-hazard").innerHTML = donut(hz);
+      const chEl = $("chart-channel"); chEl.innerHTML = bars([{ k:"🌐 Web", v:scoped.filter(i => (i.channel || "WEB") === "WEB").length, c:"linear-gradient(90deg,#14b8a6,#5eead4)" }, { k:"📞 Call", v:scoped.filter(i => i.channel === "CALL").length, c:"linear-gradient(90deg,#0284c7,#38bdf8)" }, { k:"💬 SMS", v:scoped.filter(i => i.channel === "SMS").length, c:"linear-gradient(90deg,#d97706,#fbbf24)" }]); growBars(chEl);
+      const stEl = $("chart-status"); stEl.innerHTML = bars([{ k:"Pending", v:pending, c:"linear-gradient(90deg,#d97706,#fbbf24)" }, { k:"Dispatched", v:cnt("DISPATCHED"), c:"linear-gradient(90deg,#0284c7,#38bdf8)" }, { k:"Resolved", v:cnt("RESOLVED"), c:"linear-gradient(90deg,#16a34a,#4ade80)" }, { k:"Rejected", v:cnt("REJECTED"), c:"linear-gradient(90deg,#e11d48,#fb7185)" }]); growBars(stEl);
+
       if (markerLayer) {
         markerLayer.clearLayers();
         filtered.forEach(i => {
-          const c = i.lat && i.lon ? [i.lat, i.lon] : CITY_COORDS[String(i.location || "").toLowerCase().split(", ").pop()];
-          if (c) {
-            const m = L.circleMarker(c, { radius: 9, color: HAZARD_COLORS[i.hazard] || "#64748b", fillColor: HAZARD_COLORS[i.hazard] || "#64748b", fillOpacity: 0.9 })
-              .bindPopup(`<b>#${i.id} (${i.channel || "WEB"})</b><br>${i.location}<br>${i.status}`);
-            m.on("click", () => drawDottedRoutes(c[0], c[1]));
-            m.addTo(markerLayer);
-          }
+          const c = (i.lat && i.lon) ? [i.lat, i.lon] : CITY_COORDS[String(i.location || "").toLowerCase().split(", ").pop()];
+          if (!c) return;
+          const col = HAZARD_COLORS[i.hazard] || "#64748b";
+          const icon = L.divIcon({ className:"", iconSize:[22,22], iconAnchor:[11,11], html:`<div class="pulse-marker" style="--mc:${col}">${i.status === "PENDING_APPROVAL" ? "<i></i>" : ""}<b></b></div>` });
+          const m = L.marker(c, { icon }).bindPopup(`<b>${HAZARD_ICONS[i.hazard] || ""} #${esc(i.id)} (${esc(i.channel || "WEB")})</b><br>${esc(i.location)}<br><i>${esc(i.status)}</i>`);
+          m.on("click", () => drawDottedRoutes(c[0], c[1])); m.addTo(markerLayer);
         });
       }
     }
 
+    function renderNotifs() {
+      const list = incidents.filter(i => i.status === "PENDING_APPROVAL" && !readNotifIds.has(String(i.id)));
+      $("notif-count").textContent = list.length;
+      $("notif-list").innerHTML = list.length ? list.map(i => `<div class="feed-item" style="border-left-color:#f43f5e;"><b>${HAZARD_ICONS[i.hazard] || "🚨"} New ${esc(i.hazard)} report #${esc(i.id)}</b> via ${esc(i.channel || "WEB")}<div style="color:var(--muted);font-size:12px;">${esc(i.location)} — awaiting dispatch decision</div></div>`).join("") : `<div class="feed-item" style="color:var(--muted);">All clear. No unread notifications.</div>`;
+    }
+
+    function renderMyReports() {
+      const box = $("my-reports"); if (!box) return;
+      const mine = incidents.filter(i => String(i.reporter || "").toLowerCase() === currentUser.email.toLowerCase());
+      box.innerHTML = mine.length ? mine.slice(0, 8).map(i => {
+        const lvl = { PENDING_APPROVAL:1, DISPATCHED:2, RESOLVED:3, REJECTED:1 }[i.status] || 1;
+        const step = (n, label) => `<div class="tr-step ${lvl >= n ? "done" : ""}"><div class="tr-dot">${lvl >= n ? "✓" : n}</div>${label}</div>`;
+        return `<div class="feed-item"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><span><b>${HAZARD_ICONS[i.hazard] || "🚨"} #${esc(i.id)}</b> ${channelBadge(i.channel)} • ${esc(i.location)}</span><span class="status-pill st-${esc(i.status)}">${esc(i.status.replace("_"," "))}</span></div>${i.status === "REJECTED" ? `<div style="color:#fb7185;font-size:12px;margin-top:8px;">This report was rejected by the operator.</div>` : `<div class="tracker">${step(1,"Received")}<div class="tr-line ${lvl >= 2 ? "done" : ""}"></div>${step(2,"Dispatched")}<div class="tr-line ${lvl >= 3 ? "done" : ""}"></div>${step(3,"Resolved")}</div>`}</div>`;
+      }).join("") : `<div class="feed-item" style="color:var(--muted);">You haven't reported anything yet.</div>`;
+    }
+
+    /* ---------- FEEDBACK ---------- */
     function submitFeedback(e) {
       e.preventDefault();
-      const list = JSON.parse(localStorage.getItem(STORE_FEEDBACK) || "[]");
-      list.unshift({ id: document.getElementById("rep-fb-incident").value.trim(), rating: Number(document.getElementById("rep-fb-rating").value), comment: document.getElementById("rep-fb-comment").value.trim() });
-      localStorage.setItem(STORE_FEEDBACK, JSON.stringify(list)); e.target.reset(); renderFeedback(); showToast("Feedback submitted");
+      let list = []; try { list = JSON.parse(localStorage.getItem(STORE_FEEDBACK) || "[]"); } catch (_) {}
+      list.unshift({ id:$("rep-fb-incident").value.trim(), rating:Number($("rep-fb-rating").value), comment:$("rep-fb-comment").value.trim() });
+      localStorage.setItem(STORE_FEEDBACK, JSON.stringify(list)); e.target.reset(); renderFeedback(); showToast("Thank you for the feedback!");
     }
-
     function renderFeedback() {
-      const list = JSON.parse(localStorage.getItem(STORE_FEEDBACK) || "[]");
-      const avg = list.length ? (list.reduce((a, b) => a + b.rating, 0) / list.length).toFixed(1) : "0.0";
-      const st = document.getElementById("fb-stats"); if (st) st.textContent = `Avg: ${avg}/5`;
-      const box = document.getElementById("fb-list");
-      if (box) box.innerHTML = list.length ? list.slice(0, 6).map(f => `<div class="feed-item"><b>${f.id}</b> • ${f.rating}/5 — ${f.comment || "No comment"}</div>`).join("") : `<div class="feed-item" style="color:var(--muted);">No feedback submitted yet.</div>`;
+      let list = []; try { list = JSON.parse(localStorage.getItem(STORE_FEEDBACK) || "[]"); } catch (_) {}
+      const avg = list.length ? (list.reduce((a,b) => a + b.rating, 0) / list.length).toFixed(1) : "0.0";
+      const st = $("fb-stats"); if (st) st.textContent = `Avg: ${avg}/5 ⭐`;
+      const box = $("fb-list");
+      if (box) box.innerHTML = list.length ? list.slice(0, 6).map(f => `<div class="feed-item"><b>${esc(f.id)}</b> • ${"★".repeat(f.rating)}${"☆".repeat(5 - f.rating)} — ${esc(f.comment || "No comment")}</div>`).join("") : `<div class="feed-item" style="color:var(--muted);">No feedback submitted yet.</div>`;
     }
 
+    /* ---------- SEARCH / MODAL / MISC ---------- */
     function runGlobalSearch() {
-      const q = (document.getElementById("dashboard-search").value || "").trim().toLowerCase(); const box = document.getElementById("global-search-results");
+      const q = ($("dashboard-search").value || "").trim().toLowerCase(), box = $("global-search-results");
       if (!q) { box.style.display = "none"; return; }
-      const incM = incidents.filter(i => [i.id, i.channel, i.hazard, i.location, i.status, i.unit].some(v => String(v || "").toLowerCase().includes(q))).slice(0, 6);
-      box.innerHTML = incM.length ? `<div class="gs-group-title">Incidents</div>` + incM.map(i => `<button class="gs-item" onclick="jumpIncident('${i.id}')"><span><b>#${i.id}</b> (${i.channel || "WEB"}) • ${i.location}</span><span class="gs-tag">${i.status}</span></button>`).join("") : `<div style="padding:10px;color:var(--muted);font-size:12.5px;">No matches.</div>`;
+      const m = incidents.filter(i => [i.id, i.channel, i.hazard, i.location, i.status, i.unit].some(v => String(v || "").toLowerCase().includes(q))).slice(0, 6);
+      box.innerHTML = m.length ? `<div class="gs-group-title">Incidents</div>` + m.map(i => `<button class="gs-item" onclick="jumpIncident('${esc(i.id)}')"><span>${HAZARD_ICONS[i.hazard] || ""} <b>#${esc(i.id)}</b> (${esc(i.channel || "WEB")}) • ${esc(i.location)}</span><span class="gs-tag">${esc(i.status)}</span></button>`).join("") : `<div style="padding:12px;color:var(--muted);font-size:12.5px;">No matches.</div>`;
       box.style.display = "block";
     }
-
-    function jumpIncident(id) { document.getElementById("global-search-results").style.display = "none"; highlightedId = String(id); switchToSection("sec-reports"); openDetails(id); renderAll(); }
+    function jumpIncident(id) { $("global-search-results").style.display = "none"; highlightedId = String(id); switchToSection("sec-reports"); renderAll(); openDetails(id); }
     function openDetails(id) {
       const i = incidentStore.get(String(id)); if (!i) return;
-      const mediaHtml = i.media ? (i.media.type === "video" ? `<div style="margin-top:10px;"><video src="${i.media.dataUrl}" controls style="width:100%;max-height:280px;border-radius:10px;"></video></div>` : `<div style="margin-top:10px;"><img src="${i.media.dataUrl}" alt="Evidence" style="width:100%;max-height:280px;object-fit:cover;border-radius:10px;" /></div>`) : "";
-      document.getElementById("modal-title").textContent = `Incident #${i.id}`;
-      document.getElementById("modal-body").innerHTML = `<div class="detail-grid"><div><b>Channel:</b><br>${channelBadge(i.channel)}</div><div><b>Status:</b><br>${i.status}</div><div><b>Location:</b><br>${i.location}</div><div><b>Unit:</b><br>${i.unit}</div></div><p><b>Description:</b> ${i.description}</p>${mediaHtml}`;
-      document.getElementById("detail-modal").style.display = "flex";
+      const media = i.media ? (i.media.type === "video" ? `<div style="margin-top:10px;"><video src="${i.media.dataUrl}" controls style="width:100%;max-height:280px;border-radius:12px;"></video></div>` : `<div style="margin-top:10px;"><img src="${i.media.dataUrl}" alt="Evidence" style="width:100%;max-height:280px;object-fit:cover;border-radius:12px;" /></div>`) : "";
+      $("modal-title").textContent = `${HAZARD_ICONS[i.hazard] || "🚨"} Incident #${i.id}`;
+      $("modal-body").innerHTML = `<div class="detail-grid"><div><b>Channel</b><br>${channelBadge(i.channel)}</div><div><b>Status</b><br><span class="status-pill st-${esc(i.status)}">${esc(i.status)}</span></div><div><b>Location</b><br>${esc(i.location)}</div><div><b>Unit</b><br>${esc(i.unit)}</div><div><b>Severity</b><br><span class="sev sev-${esc(i.severity)}">${esc(i.severity)}</span></div><div><b>Created</b><br>${esc(i.created_at)}</div></div><p><b>Description:</b> ${esc(i.description)}</p>${media}`;
+      $("detail-modal").style.display = "flex";
     }
-    function closeModal() { document.getElementById("detail-modal").style.display = "none"; }
-    function toggleNotifications() { const p = document.getElementById("notif-panel"); p.style.display = p.style.display === "none" ? "block" : "none"; }
-    function markAllNotifsRead() { document.getElementById("notif-count").textContent = "0"; showToast("Alerts cleared"); }
+    function closeModal() { $("detail-modal").style.display = "none"; }
+    function toggleNotifications() { const p = $("notif-panel"); p.style.display = p.style.display === "none" ? "block" : "none"; renderNotifs(); }
+    function markAllNotifsRead() { incidents.filter(i => i.status === "PENDING_APPROVAL").forEach(i => readNotifIds.add(String(i.id))); renderNotifs(); showToast("Alerts cleared"); }
     function exportCSV() {
-      const rows = ["id,channel,hazard,location,severity,status,unit", ...incidents.map(i => `"${i.id}","${i.channel || "WEB"}","${i.hazard}","${i.location}","${i.severity}","${i.status}","${i.unit}"`)];
-      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.join("\n")], { type: "text/csv" })); a.download = "rescuedesk_incidents.csv"; a.click();
+      const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const rows = ["id,channel,hazard,location,severity,status,unit,created_at", ...incidents.map(i => [i.id, i.channel || "WEB", i.hazard, i.location, i.severity, i.status, i.unit, i.created_at].map(q).join(","))];
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.join("\n")], { type:"text/csv" })); a.download = "rescuedesk_incidents.csv"; a.click(); showToast("CSV exported");
     }
 
-    window.addEventListener("storage", e => { if (e.key === STORE_INCIDENTS && currentUser) { incidents = readIncidents(); renderAll(); } });
+    window.addEventListener("storage", e => { if (e.key === STORE_INCIDENTS && currentUser) renderAll(); if (e.key === STORE_FEEDBACK && currentUser) renderFeedback(); });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") { closeModal(); closeDotsMenu(); }
+      if (e.key === "/" && currentUser?.role === "OPERATOR" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $("dashboard-search").focus(); }
+    });
     document.addEventListener("click", e => {
       if (!e.target.closest("#dots-menu-wrap")) closeDotsMenu();
-      if (!e.target.closest("#global-search-wrap")) { const gs = document.getElementById("global-search-results"); if (gs) gs.style.display = "none"; }
+      if (!e.target.closest("#global-search-wrap")) { const gs = $("global-search-results"); if (gs) gs.style.display = "none"; }
       const tab = e.target.closest("#main-nav .nav-tab"); if (tab) return switchToSection(tab.dataset.section);
-      const periodBtn = e.target.closest("#report-tabs button");
-      if (periodBtn) {
-        periodFilter = periodBtn.dataset.period;
-        document.querySelectorAll("#report-tabs button").forEach(b => b.classList.toggle("active", b === periodBtn));
-        showToast(`Period: ${periodBtn.textContent}`);
-        return renderAll();
-      }
+      const pb = e.target.closest("#report-tabs button");
+      if (pb) { periodFilter = pb.dataset.period; document.querySelectorAll("#report-tabs button").forEach(b => b.classList.toggle("active", b === pb)); showToast(`Period: ${pb.textContent}`); return renderAll(); }
       const act = e.target.closest("[data-action]"); if (act) { const { action, id } = act.dataset; return action === "details" ? openDetails(id) : decideIncident(id, action); }
     });
 
+    // hero count-up on the sign-in screen
+    document.querySelectorAll(".hero-stat b[data-count]").forEach(el => { const to = +el.dataset.count, t0 = performance.now(); (function s(t) { const p = Math.min(1, (t - t0) / 1200); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(s); })(t0); });
+
     applySavedTheme();
-    const saved = JSON.parse(localStorage.getItem("rd_session_v4") || "null");
-    if (saved) { currentUser = saved; bootPortal(); }
+    try { const saved = JSON.parse(localStorage.getItem(STORE_SESSION) || "null"); if (saved) { currentUser = saved; bootPortal(); } } catch (_) {}
   </script>
 </body>
 </html>
