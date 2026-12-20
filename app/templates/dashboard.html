@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,106 +10,109 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    :root {
+    :root[data-theme="dark"] {
       --bg: #070b14;
-      --bg-elev: #0d1424;
-      --surface: rgba(17, 25, 44, 0.78);
+      --surface: rgba(17, 25, 44, 0.84);
       --surface-solid: #11192c;
       --surface-hover: #17223b;
-      --border: rgba(148, 163, 184, 0.16);
-      --border-strong: rgba(45, 212, 191, 0.45);
+      --input-bg: rgba(9, 14, 26, 0.9);
+      --border: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(45, 212, 191, 0.48);
       --text: #f1f5f9;
       --muted: #94a3b8;
+      --table-head: rgba(15, 23, 42, 0.95);
+      --row-hover: rgba(30, 41, 59, 0.48);
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    :root[data-theme="light"] {
+      --bg: #f1f5f9;
+      --surface: rgba(255, 255, 255, 0.92);
+      --surface-solid: #ffffff;
+      --surface-hover: #f8fafc;
+      --input-bg: #ffffff;
+      --border: #cbd5e1;
+      --border-strong: #0d9488;
+      --text: #0f172a;
+      --muted: #475569;
+      --table-head: #0f172a;
+      --row-hover: #f8fafc;
+      --shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    :root {
       --teal: #14b8a6;
       --teal-glow: rgba(20, 184, 166, 0.25);
-      --blue: #38bdf8;
-      --red: #f43f5e;
-      --orange: #fb923c;
-      --amber: #fbbf24;
-      --purple: #a78bfa;
-      --pink: #f472b6;
+      --blue: #0284c7;
+      --red: #e11d48;
+      --orange: #ea580c;
+      --amber: #d97706;
       --radius: 16px;
-      --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
     }
 
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; min-height: 100%; }
     body {
       font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      transition: background 0.22s ease, color 0.22s ease;
+    }
+    :root[data-theme="dark"] body {
       background:
         radial-gradient(circle at 12% 8%, rgba(20, 184, 166, 0.16), transparent 36%),
         radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.14), transparent 38%),
-        radial-gradient(circle at 50% 100%, rgba(167, 139, 250, 0.10), transparent 45%),
         var(--bg);
-      color: var(--text);
-      -webkit-font-smoothing: antialiased;
     }
 
-    /* Top Command Bar */
     .topbar {
       position: sticky;
       top: 0;
       z-index: 1200;
       backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      background: rgba(9, 14, 26, 0.84);
+      background: var(--surface);
       border-bottom: 1px solid var(--border);
-      padding: 14px 24px;
+      padding: 13px 22px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
       flex-wrap: wrap;
     }
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand-mark {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, var(--teal), var(--blue));
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #0d9488, #38bdf8);
       display: grid;
       place-items: center;
       font-weight: 800;
       color: #041016;
-      box-shadow: 0 0 24px var(--teal-glow);
     }
-    .brand h1 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 800; }
     .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
 
-    .topbar-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .topbar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .search-wrap { position: relative; }
     .search-input {
-      width: 265px;
-      padding: 9px 14px 9px 36px;
+      width: 240px;
+      padding: 8px 12px 8px 34px;
       border-radius: 999px;
       border: 1px solid var(--border);
-      background: rgba(15, 23, 42, 0.9);
+      background: var(--input-bg);
       color: var(--text);
       font-size: 13px;
       outline: none;
-      transition: border-color 0.2s, box-shadow 0.2s, width 0.2s;
     }
-    .search-input:focus {
-      width: 300px;
-      border-color: var(--teal);
-      box-shadow: 0 0 0 3px var(--teal-glow);
-    }
-    .search-icon {
-      position: absolute;
-      left: 12px;
-      top: 50%;
-      transform: translateY(-50%);
-      font-size: 13px;
-      color: var(--muted);
-      pointer-events: none;
-    }
+    .search-input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px var(--teal-glow); }
+    .search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 13px; pointer-events: none; }
 
-    /* Buttons */
     .btn {
       border: 1px solid var(--border);
-      background: rgba(30, 41, 59, 0.72);
+      background: var(--surface-solid);
       color: var(--text);
-      padding: 9px 14px;
+      padding: 8px 13px;
       border-radius: 10px;
       font-size: 12.5px;
       font-weight: 600;
@@ -117,142 +120,47 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease;
     }
-    .btn:hover { background: var(--surface-hover); border-color: rgba(148, 163, 184, 0.35); transform: translateY(-1px); }
-    .btn:active { transform: translateY(0); }
-    .btn-primary {
-      background: linear-gradient(135deg, #0d9488, #14b8a6);
-      border-color: transparent;
-      color: #031515;
-      font-weight: 700;
-      box-shadow: 0 8px 20px rgba(20, 184, 166, 0.25);
-    }
-    .btn-amber { background: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
-    .btn-blue { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
-    .btn-danger { background: rgba(244, 63, 94, 0.16); border-color: rgba(244, 63, 94, 0.45); color: #fecdd3; }
+    .btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    .btn-primary { background: linear-gradient(135deg, #0d9488, #14b8a6); border-color: transparent; color: #031515; font-weight: 700; }
+    .btn-amber { background: rgba(217, 119, 6, 0.16); border-color: rgba(217, 119, 6, 0.45); color: var(--amber); }
+    .btn-blue { background: rgba(2, 132, 199, 0.16); border-color: rgba(2, 132, 199, 0.45); color: var(--blue); }
+    .btn-danger { background: rgba(225, 29, 72, 0.16); border-color: rgba(225, 29, 72, 0.45); color: var(--red); }
     .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
 
-    .pill-count {
-      background: var(--red);
-      color: #fff;
-      font-size: 11px;
-      font-weight: 800;
-      padding: 1px 7px;
-      border-radius: 999px;
-    }
+    .pill-count { background: var(--red); color: #fff; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px; }
 
-    /* Segmented Navigation */
-    .nav-strip {
-      max-width: 1400px;
-      margin: 16px auto 0;
-      padding: 0 22px;
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .nav-strip { max-width: 1400px; margin: 16px auto 0; padding: 0 22px; display: flex; gap: 8px; flex-wrap: wrap; }
     .nav-tab {
       border: 1px solid var(--border);
-      background: rgba(17, 25, 44, 0.55);
+      background: var(--surface);
       color: var(--muted);
-      padding: 10px 18px;
+      padding: 9px 16px;
       border-radius: 999px;
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
-      transition: all 0.2s ease;
     }
-    .nav-tab:hover { color: var(--text); border-color: rgba(148, 163, 184, 0.35); }
-    .nav-tab.active {
-      color: #031515;
-      background: linear-gradient(135deg, #2dd4bf, #38bdf8);
-      border-color: transparent;
-      box-shadow: 0 8px 24px rgba(20, 184, 166, 0.28);
-    }
+    .nav-tab.active { color: #031515; background: linear-gradient(135deg, #2dd4bf, #38bdf8); border-color: transparent; }
 
-    /* Layout */
     .container { max-width: 1400px; margin: 0 auto; padding: 18px 22px 44px; }
-    .section { display: none; animation: fadeIn 0.22s ease; }
+    .section { display: none; }
     .section.active { display: block; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
-    .toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 16px;
-    }
-    .seg-group {
-      display: inline-flex;
-      background: rgba(15, 23, 42, 0.8);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 4px;
-      gap: 4px;
-    }
-    .seg-group button {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      padding: 7px 13px;
-      border-radius: 9px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .seg-group button.active { background: rgba(20, 184, 166, 0.22); color: #5eead4; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .seg-group { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px; gap: 4px; }
+    .seg-group button { border: none; background: transparent; color: var(--muted); padding: 7px 13px; border-radius: 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .seg-group button.active { background: rgba(20, 184, 166, 0.2); color: #0f766e; }
+    :root[data-theme="dark"] .seg-group button.active { color: #5eead4; }
 
-    /* KPI Bento */
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
-      gap: 12px;
-      margin-bottom: 18px;
-    }
-    .kpi-card {
-      background: var(--surface);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px 18px;
-      position: relative;
-      overflow: hidden;
-      transition: transform 0.18s ease, border-color 0.18s ease;
-    }
-    .kpi-card:hover { transform: translateY(-2px); border-color: var(--border-strong); }
-    .kpi-card::after {
-      content: "";
-      position: absolute;
-      inset: 0 0 auto 0;
-      height: 2px;
-      background: var(--accent, var(--teal));
-      opacity: 0.85;
-    }
-    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
-    .kpi-val { font-size: 30px; font-weight: 800; margin-top: 6px; letter-spacing: -0.03em; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+    .kpi-label { font-size: 11px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+    .kpi-val { font-size: 28px; font-weight: 800; margin-top: 6px; }
 
-    /* Cards & Grids */
-    .card {
-      background: var(--surface);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px;
-      margin-bottom: 18px;
-      box-shadow: var(--shadow);
-    }
-    .card-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-    }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 18px; box-shadow: var(--shadow); }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
     .card-head h2, .card-head h3 { margin: 0; font-size: 16px; font-weight: 700; }
-
     .grid-2 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; }
     @media (max-width: 1020px) { .grid-2 { grid-template-columns: 1fr; } }
 
@@ -260,141 +168,48 @@
     .legend span { display: inline-flex; align-items: center; gap: 5px; }
     .dot { width: 10px; height: 10px; border-radius: 50%; }
 
-    #pk-map {
-      height: 440px;
-      width: 100%;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      overflow: hidden;
-    }
+    #pk-map { height: 430px; width: 100%; border-radius: 12px; border: 1px solid var(--border); }
 
-    /* Forms */
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 12px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
     label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
     input, select, textarea {
       width: 100%;
-      padding: 10px 12px;
+      padding: 9px 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
-      background: rgba(9, 14, 26, 0.85);
+      background: var(--input-bg);
       color: var(--text);
       font-size: 13px;
       outline: none;
     }
     input:focus, select:focus, textarea:focus { border-color: var(--teal); box-shadow: 0 0 0 3px var(--teal-glow); }
-    textarea { min-height: 86px; resize: vertical; }
+    textarea { min-height: 82px; resize: vertical; }
 
-    /* Agent & Feed */
-    .feed-item {
-      background: rgba(9, 14, 26, 0.72);
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--teal);
-      border-radius: 12px;
-      padding: 11px 13px;
-      margin-bottom: 9px;
-      font-size: 13px;
-    }
-    .chat-log {
-      margin-top: 12px;
-      max-height: 220px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .bubble-caller {
-      align-self: flex-start;
-      max-width: 88%;
-      background: rgba(51, 65, 85, 0.65);
-      padding: 9px 13px;
-      border-radius: 12px 12px 12px 4px;
-      font-size: 13px;
-    }
-    .bubble-agent {
-      align-self: flex-end;
-      max-width: 88%;
-      background: rgba(20, 184, 166, 0.18);
-      border: 1px solid rgba(45, 212, 191, 0.4);
-      padding: 9px 13px;
-      border-radius: 12px 12px 4px 12px;
-      font-size: 13px;
-    }
+    .feed-item { background: var(--input-bg); border: 1px solid var(--border); border-left: 3px solid var(--teal); border-radius: 11px; padding: 10px 12px; margin-bottom: 8px; font-size: 13px; }
+    .chat-log { margin-top: 12px; max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .bubble-caller { align-self: flex-start; max-width: 88%; background: rgba(100, 116, 139, 0.25); padding: 9px 12px; border-radius: 12px; font-size: 13px; }
+    .bubble-agent { align-self: flex-end; max-width: 88%; background: rgba(20, 184, 166, 0.18); border: 1px solid var(--border-strong); padding: 9px 12px; border-radius: 12px; font-size: 13px; }
 
-    /* Table */
     .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 11px 13px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
-    th { background: rgba(15, 23, 42, 0.95); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
-    tr:hover td { background: rgba(30, 41, 59, 0.45); }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: var(--table-head); color: #f8fafc; font-size: 11px; text-transform: uppercase; }
+    tr:hover td { background: var(--row-hover); }
 
     .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff; text-transform: uppercase; }
     .auth-pill { padding: 3px 8px; border-radius: 7px; font-size: 11px; font-weight: 700; }
-    .auth-true { background: rgba(34, 197, 94, 0.18); color: #86efac; }
-    .auth-review { background: rgba(251, 191, 36, 0.18); color: #fde047; }
-    .auth-fake { background: rgba(244, 63, 94, 0.18); color: #fda4af; }
-    .status-pill { padding: 3px 9px; border-radius: 7px; font-size: 11px; font-weight: 700; background: rgba(148, 163, 184, 0.18); color: #e2e8f0; }
+    .auth-true { background: rgba(34, 197, 94, 0.18); color: #16a34a; }
+    .auth-review { background: rgba(245, 158, 11, 0.18); color: #d97706; }
+    .auth-fake { background: rgba(225, 29, 72, 0.18); color: #e11d48; }
+    .status-pill { padding: 3px 9px; border-radius: 7px; font-size: 11px; font-weight: 700; background: rgba(148, 163, 184, 0.22); }
 
     .nearby-list { list-style: none; padding: 0; margin: 10px 0 0; }
-    .nearby-list li {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: rgba(9, 14, 26, 0.65);
-      margin-bottom: 8px;
-      font-size: 13px;
-    }
+    .nearby-list li { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--input-bg); margin-bottom: 8px; font-size: 13px; }
 
-    /* Modal & Toast */
-    .modal-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      background: rgba(2, 6, 23, 0.72);
-      backdrop-filter: blur(6px);
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .modal-card {
-      width: 100%;
-      max-width: 640px;
-      max-height: 90vh;
-      overflow-y: auto;
-      background: var(--surface-solid);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 22px;
-      box-shadow: var(--shadow);
-    }
-    .detail-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-      background: rgba(9, 14, 26, 0.72);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      font-size: 13px;
-      margin-bottom: 12px;
-    }
-    .toast {
-      position: fixed;
-      right: 22px;
-      bottom: 22px;
-      z-index: 10000;
-      display: none;
-      background: #0f172a;
-      color: #f8fafc;
-      border: 1px solid var(--teal);
-      border-radius: 12px;
-      padding: 12px 16px;
-      font-size: 13px;
-      box-shadow: var(--shadow);
-    }
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(2, 6, 23, 0.65); align-items: center; justify-content: center; padding: 16px; }
+    .modal-card { width: 100%; max-width: 640px; max-height: 90vh; overflow-y: auto; background: var(--surface-solid); border: 1px solid var(--border); border-radius: 18px; padding: 22px; box-shadow: var(--shadow); }
+    .detail-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; background: var(--input-bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-size: 13px; margin-bottom: 12px; }
+    .toast { position: fixed; right: 20px; bottom: 20px; z-index: 10000; display: none; background: var(--surface-solid); color: var(--text); border: 1px solid var(--teal); border-radius: 12px; padding: 11px 16px; font-size: 13px; box-shadow: var(--shadow); }
   </style>
 </head>
 <body>
@@ -412,6 +227,7 @@
         <span class="search-icon">🔍</span>
         <input id="dashboard-search" class="search-input" type="search" placeholder="Search ID, city, hazard, status..." oninput="applySearchFilter()" />
       </div>
+      <button class="btn btn-sm" id="theme-toggle" onclick="toggleTheme()">☀️ Light Mode</button>
       <button class="btn btn-sm" id="notif-btn" onclick="toggleNotifications()">
         🔔 Alerts <span class="pill-count" id="notif-count">0</span>
       </button>
@@ -429,8 +245,7 @@
   </nav>
 
   <main class="container">
-    <!-- Global Alerts Drawer -->
-    <div id="notif-panel" class="card" style="display:none; border-color: rgba(244,63,94,0.5);">
+    <div id="notif-panel" class="card" style="display:none; border-color: var(--red);">
       <div class="card-head">
         <h3>Admin Emergency Notifications</h3>
         <div style="display:flex; gap:8px;">
@@ -461,15 +276,14 @@
     </div>
 
     <section class="kpi-grid">
-      <div class="kpi-card" style="--accent: var(--teal);"><div class="kpi-label">Total</div><div class="kpi-val" id="kpi-total">0</div></div>
-      <div class="kpi-card" style="--accent: var(--orange);"><div class="kpi-label">Active</div><div class="kpi-val" id="kpi-active" style="color:var(--orange)">0</div></div>
-      <div class="kpi-card" style="--accent: #2dd4bf;"><div class="kpi-label">Resolved</div><div class="kpi-val" id="kpi-resolved" style="color:#2dd4bf">0</div></div>
-      <div class="kpi-card" style="--accent: var(--amber);"><div class="kpi-label">Pending HITL</div><div class="kpi-val" id="kpi-pending" style="color:var(--amber)">0</div></div>
-      <div class="kpi-card" style="--accent: var(--blue);"><div class="kpi-label">Dispatched</div><div class="kpi-val" id="kpi-dispatched" style="color:var(--blue)">0</div></div>
-      <div class="kpi-card" style="--accent: var(--red);"><div class="kpi-label">Rejected</div><div class="kpi-val" id="kpi-rejected" style="color:var(--red)">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Total</div><div class="kpi-val" id="kpi-total">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Active</div><div class="kpi-val" id="kpi-active" style="color:var(--orange)">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Resolved</div><div class="kpi-val" id="kpi-resolved" style="color:var(--teal)">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Pending HITL</div><div class="kpi-val" id="kpi-pending" style="color:var(--amber)">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Dispatched</div><div class="kpi-val" id="kpi-dispatched" style="color:var(--blue)">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Rejected</div><div class="kpi-val" id="kpi-rejected" style="color:var(--red)">0</div></div>
     </section>
 
-    <!-- Command & Map -->
     <section id="sec-command" class="section active">
       <div class="grid-2">
         <div class="card" style="margin-bottom:0;">
@@ -489,9 +303,7 @@
         </div>
 
         <div class="card" style="margin-bottom:0;">
-          <div class="card-head">
-            <h3>HITL Approval Queue</h3>
-          </div>
+          <div class="card-head"><h3>HITL Approval Queue</h3></div>
           <div class="feed-item"><b>1. Voice Intake:</b> Urdu &amp; English transcripts with TTS reply.</div>
           <div class="feed-item"><b>2. Authenticity:</b> <code>LIKELY_TRUE</code>, <code>NEEDS_REVIEW</code>, <code>LIKELY_FAKE</code>.</div>
           <div class="feed-item"><b>3. Proximity Dispatch:</b> Nearest Fire, Police &amp; Hospital routing.</div>
@@ -500,7 +312,6 @@
       </div>
     </section>
 
-    <!-- Voice & Report -->
     <section id="sec-report" class="section">
       <div class="card">
         <div class="card-head">
@@ -539,12 +350,8 @@
             <div>
               <label for="rep-hazard">Hazard</label>
               <select id="rep-hazard" required>
-                <option value="fire">Fire</option>
-                <option value="flood">Flood</option>
-                <option value="accident">Accident</option>
-                <option value="earthquake">Earthquake</option>
-                <option value="medical">Medical</option>
-                <option value="security">Security</option>
+                <option value="fire">Fire</option><option value="flood">Flood</option><option value="accident">Accident</option>
+                <option value="earthquake">Earthquake</option><option value="medical">Medical</option><option value="security">Security</option>
               </select>
             </div>
             <div>
@@ -561,18 +368,9 @@
                 <option value="Sukkur" data-lat="27.7052" data-lon="68.8574">Sukkur</option>
               </select>
             </div>
-            <div>
-              <label for="rep-location">Landmark / Area</label>
-              <input id="rep-location" placeholder="e.g. Blue Area / Gulberg" required />
-            </div>
-            <div>
-              <label for="rep-lat">Latitude</label>
-              <input id="rep-lat" type="number" step="any" value="33.6844" required />
-            </div>
-            <div>
-              <label for="rep-lon">Longitude</label>
-              <input id="rep-lon" type="number" step="any" value="73.0479" required />
-            </div>
+            <div><label for="rep-location">Landmark / Area</label><input id="rep-location" placeholder="e.g. Blue Area / Gulberg" required /></div>
+            <div><label for="rep-lat">Latitude</label><input id="rep-lat" type="number" step="any" value="33.6844" required /></div>
+            <div><label for="rep-lon">Longitude</label><input id="rep-lon" type="number" step="any" value="73.0479" required /></div>
           </div>
           <div style="margin-top:12px;">
             <label for="rep-desc">Description</label>
@@ -587,7 +385,6 @@
       </div>
     </section>
 
-    <!-- Dispatch -->
     <section id="sec-dispatch" class="section">
       <div class="card">
         <div class="card-head"><h2>Proximity Station Activation</h2></div>
@@ -595,12 +392,8 @@
           <div>
             <label for="disp-hazard">Hazard</label>
             <select id="disp-hazard">
-              <option value="fire">Fire</option>
-              <option value="flood">Flood</option>
-              <option value="accident">Accident</option>
-              <option value="earthquake">Earthquake</option>
-              <option value="medical">Medical</option>
-              <option value="security">Security</option>
+              <option value="fire">Fire</option><option value="flood">Flood</option><option value="accident">Accident</option>
+              <option value="earthquake">Earthquake</option><option value="medical">Medical</option><option value="security">Security</option>
             </select>
           </div>
           <div><label for="disp-lat">Latitude</label><input id="disp-lat" type="number" step="any" value="31.5204" /></div>
@@ -613,7 +406,6 @@
       </div>
     </section>
 
-    <!-- Reports, Feedback & Contacts (Scoped) -->
     <section id="sec-reports" class="section">
       <div class="card">
         <div class="card-head">
@@ -639,7 +431,7 @@
         <div class="card" style="margin-bottom:0;">
           <div class="card-head">
             <h3>User Feedback</h3>
-            <span id="fb-stats" style="font-size:12px; color:#5eead4; font-weight:700;">Avg: 0.0/5 • On-Time: 0%</span>
+            <span id="fb-stats" style="font-size:12px; color:var(--teal); font-weight:700;">Avg: 0.0/5 • On-Time: 0%</span>
           </div>
           <form onsubmit="submitFeedback(event)">
             <div class="form-grid">
@@ -695,9 +487,26 @@
     };
 
     var currentPeriod = "all";
+    var incidentStore = new Map();
     let voiceRecognition = null;
     let voiceCallActive = false;
     let pkMap = null, markerLayer = null, routeLayer = null;
+
+    function applySavedTheme() {
+      const saved = localStorage.getItem("rescuedesk_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", saved);
+      const btn = document.getElementById("theme-toggle");
+      if (btn) btn.textContent = saved === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode";
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute("data-theme") || "dark";
+      const next = current === "dark" ? "light" : "dark";
+      localStorage.setItem("rescuedesk_theme", next);
+      applySavedTheme();
+    }
+
+    applySavedTheme();
 
     try {
       if (typeof L !== "undefined" && document.getElementById("pk-map")) {
@@ -706,10 +515,8 @@
         markerLayer = L.layerGroup().addTo(pkMap);
         routeLayer = L.layerGroup().addTo(pkMap);
         pkMap.on("click", (e) => {
-          const latEl = document.getElementById("rep-lat");
-          const lonEl = document.getElementById("rep-lon");
-          if (latEl) latEl.value = e.latlng.lat.toFixed(5);
-          if (lonEl) lonEl.value = e.latlng.lng.toFixed(5);
+          document.getElementById("rep-lat").value = e.latlng.lat.toFixed(5);
+          document.getElementById("rep-lon").value = e.latlng.lng.toFixed(5);
           showToast(`Coordinates set: ${e.latlng.lat.toFixed(3)}, ${e.latlng.lng.toFixed(3)}`);
         });
       }
@@ -825,7 +632,9 @@
       document.getElementById("rep-desc").value = `[Voice] ${text}`;
       const locEl = document.getElementById("rep-location");
       if (!locEl.value.trim()) locEl.value = `${citySel.value} (Voice)`;
-      const auth = computeAuthenticity(text, locEl.value, Number(rep-lat.value), Number(rep-lon.value));
+      const lat = Number(document.getElementById("rep-lat").value);
+      const lon = Number(document.getElementById("rep-lon").value);
+      const auth = computeAuthenticity(text, locEl.value, lat, lon);
       appendConversation("caller", text);
       const reply = `${hazard.toUpperCase()} in ${citySel.value} (${auth.verdict}, ${Math.round(auth.score * 100)}%). Checking nearest stations.`;
       appendConversation("agent", reply);
@@ -842,7 +651,11 @@
     function useCurrentGPS() {
       if (!navigator.geolocation) return showToast("GPS unavailable");
       navigator.geolocation.getCurrentPosition(
-        (p) => { rep-lat.value = p.coords.latitude.toFixed(5); rep-lon.value = p.coords.longitude.toFixed(5); showToast("GPS updated"); },
+        (p) => {
+          document.getElementById("rep-lat").value = p.coords.latitude.toFixed(5);
+          document.getElementById("rep-lon").value = p.coords.longitude.toFixed(5);
+          showToast("GPS updated");
+        },
         () => showToast("GPS blocked")
       );
     }
@@ -902,14 +715,17 @@
         <div class="feed-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <div><b>#${inc.id}</b> • ${String(inc.hazard || inc.hazard_type || "ALERT").toUpperCase()}<br><span style="color:var(--muted);">${inc.location || inc.zone || "Pakistan"}</span></div>
           <div style="display:flex;gap:5px;">
-            <button class="btn btn-primary btn-sm" onclick="decideIncident('${inc.id}','approve')">Approve</button>
-            <button class="btn btn-danger btn-sm" onclick="decideIncident('${inc.id}','reject')">Reject</button>
+            <button class="btn btn-primary btn-sm" data-action="approve" data-id="${inc.id}">Approve</button>
+            <button class="btn btn-danger btn-sm" data-action="reject" data-id="${inc.id}">Reject</button>
           </div>
         </div>
       `).join("");
     }
 
     function renderTableAndMap(items) {
+      incidentStore.clear();
+      items.forEach(inc => incidentStore.set(String(inc.id), inc));
+
       setKpis(items);
       renderQueue(items);
       const tbody = document.getElementById("incidents-tbody");
@@ -941,8 +757,8 @@
           <td>${inc.unit || inc.recommended_unit || "Pending"}</td>
           <td>${inc.created_at || "-"}</td>
           <td style="display:flex;gap:5px;">
-            <button class="btn btn-primary btn-sm" onclick='openDetails(${JSON.stringify(inc).replace(/'/g, "&#39;")})'>Details</button>
-            <button class="btn btn-sm" onclick="decideIncident('${inc.id}','approve')">Dispatch</button>
+            <button class="btn btn-primary btn-sm" data-action="details" data-id="${inc.id}">Details</button>
+            <button class="btn btn-sm" data-action="approve" data-id="${inc.id}">Dispatch</button>
           </td>
         `;
         tbody.appendChild(tr);
@@ -1010,11 +826,23 @@
     }
 
     async function previewNearbyFromForm() {
-      await renderNearbyToElement(rep-hazard.value, rep-lat.value, rep-lon.value, "report-result");
+      await renderNearbyToElement(
+        document.getElementById("rep-hazard").value,
+        document.getElementById("rep-lat").value,
+        document.getElementById("rep-lon").value,
+        "report-result"
+      );
     }
+
     async function activateStationsManual() {
-      await renderNearbyToElement(disp-hazard.value, disp-lat.value, disp-lon.value, "dispatch-stations-output");
+      await renderNearbyToElement(
+        document.getElementById("disp-hazard").value,
+        document.getElementById("disp-lat").value,
+        document.getElementById("disp-lon").value,
+        "dispatch-stations-output"
+      );
     }
+
     async function renderNearbyToElement(hazard, lat, lon, targetId) {
       const el = document.getElementById(targetId);
       if (!el) return;
@@ -1024,7 +852,7 @@
         const data = await res.json();
         const list = data.activated_facilities || [];
         el.innerHTML = `<ul class="nearby-list">` + list.map(f =>
-          `<li><span><b>${f.name}</b> • ${String(f.type).toUpperCase()} (${f.city})</span><b style="color:#5eead4;">${f.distance_km} km • ~${f.eta_min}m</b></li>`
+          `<li><span><b>${f.name}</b> • ${String(f.type).toUpperCase()} (${f.city})</span><b style="color:var(--teal);">${f.distance_km} km • ~${f.eta_min}m</b></li>`
         ).join("") + `</ul>`;
       } catch (_) {
         el.innerHTML = `<div class="feed-item" style="border-left-color:var(--red);">Unable to reach /api/v1/dispatch/nearby.</div>`;
@@ -1036,7 +864,9 @@
       showToast(`Incident #${id} updated`);
     }
 
-    async function openDetails(inc) {
+    async function openDetailsById(id) {
+      const inc = incidentStore.get(String(id));
+      if (!inc) return;
       const hazard = String(inc.hazard || inc.hazard_type || "security").toLowerCase();
       const loc = inc.location || inc.zone || inc.city || "Pakistan";
       const coords = inferCoords(inc) || [33.6844, 73.0479];
@@ -1054,6 +884,7 @@
       drawRoutesOnMap(hazard, coords[0], coords[1]);
       await renderNearbyToElement(hazard, coords[0], coords[1], "modal-nearby");
     }
+
     function closeModal() { document.getElementById("detail-modal").style.display = "none"; }
 
     function exportCSV() {
@@ -1068,6 +899,14 @@
     }
 
     document.addEventListener("click", (e) => {
+      const actionBtn = e.target.closest("[data-action]");
+      if (actionBtn) {
+        const action = actionBtn.dataset.action;
+        const id = actionBtn.dataset.id;
+        if (action === "details") return openDetailsById(id);
+        if (action === "approve" || action === "reject") return decideIncident(id, action);
+      }
+
       const tab = e.target.closest("#main-nav .nav-tab");
       if (tab) {
         document.querySelectorAll("#main-nav .nav-tab").forEach(t => t.classList.remove("active"));
@@ -1077,6 +916,7 @@
         if (tab.dataset.section === "sec-command" && pkMap) setTimeout(() => pkMap.invalidateSize(), 120);
         return;
       }
+
       const pBtn = e.target.closest("#report-tabs button");
       if (pBtn) {
         document.querySelectorAll("#report-tabs button").forEach(b => b.classList.remove("active"));
