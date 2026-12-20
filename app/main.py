@@ -104,10 +104,49 @@ def init_db() -> None:
                 decided_at TEXT
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS notifications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                incident_id INTEGER,
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                severity TEXT NOT NULL DEFAULT 'INFO',
+                is_read INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS feedback (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                incident_id INTEGER,
+                rating INTEGER NOT NULL,
+                on_time INTEGER NOT NULL DEFAULT 1,
+                comment TEXT,
+                created_at TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS admin_contacts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                shift TEXT NOT NULL,
+                phone TEXT NOT NULL,
+                channel TEXT NOT NULL,
+                active INTEGER NOT NULL DEFAULT 1
+            )
+        """)
         if conn.execute("SELECT COUNT(*) FROM users WHERE username = 'admin'").fetchone()[0] == 0:
             conn.execute(
                 "INSERT INTO users (username, full_name, role, password_hash) VALUES (?, ?, ?, ?)",
                 ("admin", "Duty Officer (HQ)", "Dispatcher", hash_password("rescue123")),
+            )
+        if conn.execute("SELECT COUNT(*) FROM admin_contacts").fetchone()[0] == 0:
+            conn.executemany(
+                "INSERT INTO admin_contacts (name, shift, phone, channel, active) VALUES (?, ?, ?, ?, 1)",
+                [
+                    ("Duty Officer (HQ)", "Morning (08:00 - 16:00)", "1122 / +92-51-0000001", "Radio Ch-1 & Phone"),
+                    ("Night Command Lead", "Evening/Night (16:00 - 08:00)", "1122 / +92-51-0000002", "Hotline & WhatsApp"),
+                ],
             )
         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         for u in ALL_UNITS:
@@ -135,6 +174,19 @@ class DecisionRequest(BaseModel):
 
 class VoiceParseRequest(BaseModel):
     transcript: str
+
+
+class FeedbackRequest(BaseModel):
+    rating: int
+    on_time: bool = True
+    comment: str = ""
+
+
+class AdminContactRequest(BaseModel):
+    name: str
+    shift: str
+    phone: str
+    channel: str = "Phone & Radio"
 
 
 def get_current_user(request: Request) -> Optional[Dict[str, str]]:
@@ -300,6 +352,19 @@ async def submit_incident(
         row_id = cur.lastrowid
         code = f"RD-{row_id:04d}"
         conn.execute("UPDATE incidents SET code = ? WHERE id = ?", (code, row_id))
+        conn.execute(
+            """
+            INSERT INTO notifications (incident_id, title, message, severity, is_read, created_at)
+            VALUES (?, ?, ?, ?, 0, ?)
+            """,
+            (
+                row_id,
+                f"New {result['hazard_type'].upper()} Alert ({code})",
+                f"{result['zone']} — Severity: {result['severity']} | Unit: {result['recommended_unit']}",
+                result["severity"],
+                now,
+            ),
+        )
 
     return {"ok": True, "duplicate": False, "id": row_id, "code": code, **result}
 
@@ -334,10 +399,16 @@ def list_incidents(status: Optional[str] = None, limit: int = 50):
 
 
 @app.post("/api/v1/incidents/{incident_id}/decide")
-def decide_incident(incident_id: int, req: DecisionRequest, request: Request):
+def decide_incident(incident_id: str, req: DecisionRequest, request: Request):
+    if not incident_id.isdigit():
+        raise HTTPException(
+            status_code=400,
+            detail="Demo/local incident IDs are client-side only; dispatch a database-backed incident.",
+        )
+    inc_id = int(incident_id)
     user = get_current_user(request)
     actor = user["username"] if user else "operator"
-    decision = req.decision.strip().upper()
+    decision = (req.decision or "").strip().upper()
     if decision in ("APPROVE", "DISPATCH"):
         decision = "DISPATCH"
     elif decision == "REJECT":
@@ -348,20 +419,20 @@ def decide_incident(incident_id: int, req: DecisionRequest, request: Request):
     new_status = "DISPATCHED" if decision == "DISPATCH" else "REJECTED"
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with get_conn() as conn:
-        row = conn.execute("SELECT code, recommended_unit FROM incidents WHERE id = ?", (incident_id,)).fetchone()
+        row = conn.execute("SELECT code, recommended_unit FROM incidents WHERE id = ?", (inc_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Incident not found")
         code, unit_name = row
         conn.execute(
             "UPDATE incidents SET status = ?, decided_by = ?, decided_at = ? WHERE id = ?",
-            (new_status, actor, now, incident_id),
+            (new_status, actor, now, inc_id),
         )
         if new_status == "DISPATCHED":
             conn.execute(
                 "UPDATE units SET status = 'DEPLOYED', assigned_code = ?, updated_at = ? WHERE unit_name = ?",
                 (code, now, unit_name),
             )
-    return {"ok": True, "id": incident_id, "status": new_status, "decided_by": actor, "decided_at": now}
+    return {"ok": True, "id": inc_id, "status": new_status, "decided_by": actor, "decided_at": now}
 
 
 @app.get("/api/v1/incidents/export.csv")
@@ -497,3 +568,85 @@ def get_dashboard_incidents(period: str = "all", status: Optional[str] = None):
         items.append(d)
 
     return {"period": period, "count": len(items), "incidents": items}
+
+
+@app.get("/api/v1/notifications")
+def list_notifications(unread_only: bool = False, limit: int = 30):
+    with get_conn() as conn:
+        conn.row_factory = sqlite3.Row
+        if unread_only:
+            rows = conn.execute(
+                "SELECT * FROM notifications WHERE is_read = 0 ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM notifications ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        unread_count = conn.execute(
+            "SELECT COUNT(*) FROM notifications WHERE is_read = 0"
+        ).fetchone()[0]
+    return {"unread_count": unread_count, "items": [dict(r) for r in rows]}
+
+
+@app.post("/api/v1/notifications/read-all")
+def mark_notifications_read():
+    with get_conn() as conn:
+        conn.execute("UPDATE notifications SET is_read = 1 WHERE is_read = 0")
+    return {"ok": True}
+
+
+@app.post("/api/v1/incidents/{incident_id}/feedback")
+def submit_feedback(incident_id: str, req: FeedbackRequest):
+    if req.rating < 1 or req.rating > 5:
+        raise HTTPException(status_code=400, detail="Rating must be between 1 and 5")
+    inc_id = int(incident_id) if incident_id.isdigit() else None
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO feedback (incident_id, rating, on_time, comment, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (inc_id, req.rating, 1 if req.on_time else 0, req.comment.strip(), now),
+        )
+    return {"ok": True, "incident_id": incident_id, "rating": req.rating, "on_time": req.on_time}
+
+
+@app.get("/api/v1/feedback")
+def list_feedback(limit: int = 50):
+    with get_conn() as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            "SELECT * FROM feedback ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+        stats = conn.execute(
+            "SELECT COUNT(*) as total, COALESCE(AVG(rating), 0) as avg_rating, COALESCE(AVG(on_time), 0) as on_time_rate FROM feedback"
+        ).fetchone()
+    return {
+        "total": stats["total"],
+        "avg_rating": round(float(stats["avg_rating"]), 2),
+        "on_time_pct": round(float(stats["on_time_rate"]) * 100, 1),
+        "items": [dict(r) for r in rows],
+    }
+
+
+@app.get("/api/v1/admin/contacts")
+def list_admin_contacts():
+    with get_conn() as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            "SELECT * FROM admin_contacts WHERE active = 1 ORDER BY id ASC"
+        ).fetchall()
+    return {"items": [dict(r) for r in rows]}
+
+
+@app.post("/api/v1/admin/contacts")
+def add_admin_contact(req: AdminContactRequest):
+    with get_conn() as conn:
+        cur = conn.execute(
+            "INSERT INTO admin_contacts (name, shift, phone, channel, active) VALUES (?, ?, ?, ?, 1)",
+            (req.name.strip(), req.shift.strip(), req.phone.strip(), req.channel.strip()),
+        )
+    return {"ok": True, "id": cur.lastrowid}

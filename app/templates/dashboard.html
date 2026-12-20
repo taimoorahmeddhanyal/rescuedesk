@@ -353,7 +353,17 @@
         <button data-period="weekly">Weekly Report</button>
         <button data-period="monthly">Monthly Report</button>
       </div>
-      <div style="display:flex; gap:8px; align-items:center;">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <input
+          id="dashboard-search"
+          type="search"
+          placeholder="Search ID, city, hazard, status..."
+          style="width:230px;"
+          oninput="applySearchFilter()"
+        />
+        <button class="btn btn-sm" id="notif-btn" onclick="toggleNotifications()">
+          🔔 Alerts (<span id="notif-count">0</span>)
+        </button>
         <label for="status-filter" style="margin:0;">Status:</label>
         <select id="status-filter" style="width:auto;" onchange="refreshAll()">
           <option value="ALL">All</option>
@@ -562,6 +572,61 @@
         </div>
       </div>
     </section>
+
+    <div id="notif-panel" class="panel" style="display:none; border-left:4px solid var(--red);">
+      <div class="panel-header">
+        <h3>Admin Emergency Notifications</h3>
+        <button class="btn btn-sm" onclick="markAllNotifsRead()">Mark All Read</button>
+      </div>
+      <div id="notif-list" style="font-size:13px; color:var(--slate);">No new notifications.</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-header">
+          <h3>User Feedback System (Service Timeliness)</h3>
+          <span id="fb-stats" style="font-size:12px; font-weight:700; color:var(--teal);">Avg: 0.0/5 • On-Time: 0%</span>
+        </div>
+        <form onsubmit="submitFeedback(event)">
+          <div class="form-grid">
+            <div>
+              <label for="fb-incident">Incident ID</label>
+              <input id="fb-incident" placeholder="e.g. 1 or DM-101" required />
+            </div>
+            <div>
+              <label for="fb-rating">Rating (1–5)</label>
+              <select id="fb-rating">
+                <option value="5">5 - Excellent</option>
+                <option value="4">4 - Good</option>
+                <option value="3">3 - Average</option>
+                <option value="2">2 - Slow</option>
+                <option value="1">1 - Poor</option>
+              </select>
+            </div>
+            <div>
+              <label for="fb-ontime">Timely Response?</label>
+              <select id="fb-ontime">
+                <option value="true">Yes, Timely</option>
+                <option value="false">No, Delayed</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top:10px;">
+            <label for="fb-comment">Feedback Comment</label>
+            <textarea id="fb-comment" placeholder="Did emergency services arrive on time and handle the situation well?"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm" style="margin-top:10px;">Submit Feedback</button>
+        </form>
+        <div id="fb-list" style="margin-top:12px; font-size:13px;"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>Admin Contact Information (Emergency Escalation)</h3>
+        </div>
+        <div id="admin-contacts-list" style="font-size:13px;">Loading contacts...</div>
+      </div>
+    </div>
   </div>
 
   <div class="detail-modal" id="detail-modal" onclick="if(event.target===this) closeModal()">
@@ -901,7 +966,8 @@
       }
 
       renderQueue(items);
-      renderTableAndMap(items);
+      applySearchFilter();
+      loadNotifications();
     }
 
     function setKpis(s) {
@@ -1007,12 +1073,15 @@
       const description = (document.getElementById("rep-desc").value || `${hazard} reported in ${city}`).trim();
       const authenticity = computeAuthenticity(description, location, lat, lon);
 
-      const payload = { hazard, city, location, lat, lon, description, authenticity };
+      const formData = new FormData();
+      formData.append("zone", `${location}, ${city}`);
+      formData.append("source", "Dashboard");
+      formData.append("note", description);
+
       try {
         const res = await fetch("/api/v1/incidents", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: formData
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
@@ -1151,6 +1220,102 @@
       a.click();
     }
 
+    function applySearchFilter() {
+      const q = (document.getElementById("dashboard-search")?.value || "").trim().toLowerCase();
+      if (!q) {
+        renderTableAndMap(lastIncidents);
+        return;
+      }
+      const filtered = lastIncidents.filter(i =>
+        [i.id, i.code, i.hazard, i.hazard_type, i.location, i.zone, i.city, i.status, i.unit, i.recommended_unit]
+          .some(v => String(v || "").toLowerCase().includes(q))
+      );
+      renderTableAndMap(filtered);
+    }
+
+    async function loadNotifications() {
+      try {
+        const res = await fetch("/api/v1/notifications");
+        if (!res.ok) return;
+        const data = await res.json();
+        document.getElementById("notif-count").innerText = data.unread_count ?? 0;
+        const list = document.getElementById("notif-list");
+        if (!data.items || !data.items.length) {
+          list.innerHTML = `<div style="color:var(--muted);">No notifications yet.</div>`;
+          return;
+        }
+        list.innerHTML = data.items.map(n => `
+          <div class="agent-step" style="border-left-color:${n.is_read ? '#cbd5e1' : 'var(--red)'};">
+            <b>${n.title}</b> (${n.severity}) — <span style="color:var(--muted);">${n.created_at}</span><br>
+            ${n.message}
+          </div>
+        `).join("");
+      } catch (_) {}
+    }
+
+    function toggleNotifications() {
+      const p = document.getElementById("notif-panel");
+      p.style.display = p.style.display === "none" ? "block" : "none";
+      if (p.style.display === "block") loadNotifications();
+    }
+
+    async function markAllNotifsRead() {
+      await fetch("/api/v1/notifications/read-all", { method: "POST" }).catch(() => {});
+      loadNotifications();
+    }
+
+    async function loadFeedback() {
+      try {
+        const res = await fetch("/api/v1/feedback");
+        if (!res.ok) return;
+        const data = await res.json();
+        document.getElementById("fb-stats").innerText = `Avg: ${data.avg_rating}/5 • On-Time: ${data.on_time_pct}%`;
+        const box = document.getElementById("fb-list");
+        box.innerHTML = (data.items || []).slice(0, 5).map(f => `
+          <div class="agent-step">
+            <b>#${f.incident_id || "General"}</b> — ⭐ ${f.rating}/5 (${f.on_time ? "Timely" : "Delayed"})<br>
+            ${f.comment || "No comment"}
+          </div>
+        `).join("");
+      } catch (_) {}
+    }
+
+    async function submitFeedback(e) {
+      e.preventDefault();
+      const incId = document.getElementById("fb-incident").value.trim() || "0";
+      const rating = Number(document.getElementById("fb-rating").value);
+      const on_time = document.getElementById("fb-ontime").value === "true";
+      const comment = document.getElementById("fb-comment").value.trim();
+
+      const res = await fetch(`/api/v1/incidents/${encodeURIComponent(incId)}/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rating, on_time, comment })
+      });
+      if (res.ok) {
+        showToast("Feedback saved!");
+        document.getElementById("fb-comment").value = "";
+        loadFeedback();
+      } else {
+        showToast("Could not save feedback");
+      }
+    }
+
+    async function loadAdminContacts() {
+      try {
+        const res = await fetch("/api/v1/admin/contacts");
+        if (!res.ok) return;
+        const data = await res.json();
+        const el = document.getElementById("admin-contacts-list");
+        el.innerHTML = (data.items || []).map(c => `
+          <div class="agent-step">
+            <b>${c.name}</b> — <span style="color:var(--teal); font-weight:700;">${c.phone}</span><br>
+            Shift: ${c.shift} • Channel: ${c.channel}
+          </div>
+        `).join("");
+      } catch (_) {}
+    }
+
     document.querySelectorAll("#main-nav .nav-tab").forEach(tab => {
       tab.addEventListener("click", () => {
         document.querySelectorAll("#main-nav .nav-tab").forEach(t => t.classList.remove("active"));
@@ -1171,6 +1336,9 @@
     });
 
     refreshAll();
+    loadFeedback();
+    loadAdminContacts();
+    setInterval(loadNotifications, 15000);
   </script>
 </body>
 </html>

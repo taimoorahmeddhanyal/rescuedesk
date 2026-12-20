@@ -159,3 +159,130 @@ document.getElementById("logoutBtn").addEventListener("click", async () => {
   await loadMeta();
   await refreshAll(false);
 })();
+function applySearchFilter() {
+  const q = (document.getElementById("dashboard-search")?.value || "").trim().toLowerCase();
+  if (!q) {
+    if (typeof renderTableAndMap === "function" && Array.isArray(window.lastIncidents)) {
+      renderTableAndMap(window.lastIncidents);
+    }
+    return;
+  }
+  const source = Array.isArray(window.lastIncidents) ? window.lastIncidents : [];
+  const filtered = source.filter(i =>
+    [
+      i.id,
+      i.code,
+      i.hazard,
+      i.hazard_type,
+      i.location,
+      i.zone,
+      i.city,
+      i.status,
+      i.unit,
+      i.recommended_unit
+    ].some(v => String(v || "").toLowerCase().includes(q))
+  );
+  if (typeof renderTableAndMap === "function") {
+    renderTableAndMap(filtered);
+  }
+}
+
+async function loadNotifications() {
+  try {
+    const res = await fetch("/api/v1/notifications");
+    if (!res.ok) return;
+    const data = await res.json();
+    const countEl = document.getElementById("notif-count");
+    if (countEl) countEl.innerText = data.unread_count ?? 0;
+
+    const list = document.getElementById("notif-list");
+    if (!list) return;
+    if (!data.items || !data.items.length) {
+      list.innerHTML = `<div style="color:var(--muted);">No notifications yet.</div>`;
+      return;
+    }
+    list.innerHTML = data.items.map(n => `
+      <div class="agent-step" style="border-left-color:${n.is_read ? "#cbd5e1" : "var(--red)"};">
+        <b>${n.title}</b> (${n.severity}) — <span style="color:var(--muted);">${n.created_at}</span><br>
+        ${n.message}
+      </div>
+    `).join("");
+  } catch (_) {}
+}
+
+function toggleNotifications() {
+  const p = document.getElementById("notif-panel");
+  if (!p) return;
+  p.style.display = p.style.display === "none" ? "block" : "none";
+  if (p.style.display === "block") loadNotifications();
+}
+
+async function markAllNotifsRead() {
+  await fetch("/api/v1/notifications/read-all", { method: "POST" }).catch(() => {});
+  loadNotifications();
+}
+
+async function loadFeedback() {
+  try {
+    const res = await fetch("/api/v1/feedback");
+    if (!res.ok) return;
+    const data = await res.json();
+    const statsEl = document.getElementById("fb-stats");
+    if (statsEl) {
+      statsEl.innerText = `Avg: ${data.avg_rating}/5 • On-Time: ${data.on_time_pct}%`;
+    }
+    const box = document.getElementById("fb-list");
+    if (!box) return;
+    box.innerHTML = (data.items || []).slice(0, 5).map(f => `
+      <div class="agent-step">
+        <b>#${f.incident_id || "General"}</b> — ⭐ ${f.rating}/5 (${f.on_time ? "Timely" : "Delayed"})<br>
+        ${f.comment || "No comment"}
+      </div>
+    `).join("");
+  } catch (_) {}
+}
+
+async function submitFeedback(e) {
+  e.preventDefault();
+  const incId = document.getElementById("fb-incident")?.value.trim() || "0";
+  const rating = Number(document.getElementById("fb-rating")?.value || 5);
+  const on_time = document.getElementById("fb-ontime")?.value === "true";
+  const comment = document.getElementById("fb-comment")?.value.trim() || "";
+
+  const res = await fetch(`/api/v1/incidents/${encodeURIComponent(incId)}/feedback`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rating, on_time, comment })
+  });
+  if (res.ok) {
+    if (typeof showToast === "function") showToast("Feedback saved!");
+    const commentEl = document.getElementById("fb-comment");
+    if (commentEl) commentEl.value = "";
+    loadFeedback();
+  } else if (typeof showToast === "function") {
+    showToast("Could not save feedback");
+  }
+}
+
+async function loadAdminContacts() {
+  try {
+    const res = await fetch("/api/v1/admin/contacts");
+    if (!res.ok) return;
+    const data = await res.json();
+    const el = document.getElementById("admin-contacts-list");
+    if (!el) return;
+    el.innerHTML = (data.items || []).map(c => `
+      <div class="agent-step">
+        <b>${c.name}</b> — <span style="color:var(--teal); font-weight:700;">${c.phone}</span><br>
+        Shift: ${c.shift} • Channel: ${c.channel}
+      </div>
+    `).join("");
+  } catch (_) {}
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadNotifications();
+  loadFeedback();
+  loadAdminContacts();
+  setInterval(loadNotifications, 15000);
+});
