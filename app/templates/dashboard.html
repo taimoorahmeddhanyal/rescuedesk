@@ -43,7 +43,7 @@
     ::-webkit-scrollbar { width:9px; height:9px; } ::-webkit-scrollbar-thumb { background:var(--border); border-radius:9px; }
     button { font-family:inherit; }
 
-    /* ================= AUTH (Admin + Reporter sections) ================= */
+    /* ================= AUTH (single card: Sign In + Sign Up) ================= */
     .auth-shell { min-height:100vh; display:grid; grid-template-columns:1.1fr .9fr; position:relative; overflow:hidden; background:var(--bg); }
     @media (max-width:920px){ .auth-shell{ grid-template-columns:1fr; } .auth-left{ display:none !important; } }
     .aurora { position:absolute; inset:0; overflow:hidden; z-index:0; }
@@ -65,33 +65,27 @@
     .hero-stat span { font-size:12px; color:rgba(203,213,225,.85); text-transform:uppercase; letter-spacing:.06em; }
     .auth-foot { font-size:12px; color:rgba(203,213,225,.8); }
     .auth-right { position:relative; z-index:1; display:flex; align-items:center; justify-content:center; padding:32px 24px; }
-    .auth-card { width:100%; max-width:460px; padding:30px 28px; border-radius:24px; background:var(--surface); border:1px solid var(--border); backdrop-filter:blur(22px); box-shadow:var(--shadow); animation:rise .7s cubic-bezier(.2,.8,.2,1) both; }
+    .auth-card { width:100%; max-width:430px; padding:32px 30px; border-radius:24px; background:var(--surface); border:1px solid var(--border); backdrop-filter:blur(22px); box-shadow:var(--shadow); animation:rise .7s cubic-bezier(.2,.8,.2,1) both; }
     @keyframes rise { from{ opacity:0; transform:translateY(26px) scale(.98);} to{ opacity:1; transform:none;} }
     .auth-card h2 { margin:0 0 6px; font-size:26px; font-weight:800; letter-spacing:-.02em; }
     .auth-sub { margin:0 0 18px; font-size:13.5px; color:var(--muted); line-height:1.5; }
-    .role-switch { position:relative; display:grid; grid-template-columns:1fr 1fr; padding:4px; border-radius:14px; background:var(--input-bg); border:1px solid var(--border); margin-bottom:16px; }
+    .role-switch { position:relative; display:grid; grid-template-columns:1fr 1fr; padding:4px; border-radius:14px; background:var(--input-bg); border:1px solid var(--border); margin-bottom:14px; }
     .role-slider { position:absolute; top:4px; bottom:4px; left:4px; width:calc(50% - 4px); border-radius:10px; background:linear-gradient(135deg,#0d9488,#0284c7); box-shadow:0 6px 18px var(--glow); transition:transform .35s cubic-bezier(.3,1.2,.4,1); }
     .role-switch.reporter .role-slider { transform:translateX(100%); }
     .role-btn { position:relative; z-index:1; padding:10px; border:none; background:transparent; color:var(--muted); font-size:13px; font-weight:700; cursor:pointer; transition:color .25s; }
     .role-btn.active { color:#fff; }
-    .auth-sections { display:grid; gap:14px; }
-    .auth-section-box { padding:16px; border-radius:16px; border:1px solid var(--border); background:var(--surface-soft); transition:border-color .25s, box-shadow .25s, opacity .25s; }
-    .auth-section-box.active-section { border-color:var(--border-strong); box-shadow:0 0 0 3px var(--accent-soft); }
-    .auth-section-box:not(.active-section) { opacity:.82; }
-    .auth-section-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; }
-    .auth-section-head h3 { margin:0; font-size:15px; font-weight:800; }
-    .auth-badge { font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px; background:var(--accent-soft); color:var(--accent); }
-    .auth-mode-row { display:flex; justify-content:space-between; align-items:center; margin-top:10px; font-size:12.5px; color:var(--muted); }
-    .link-btn { border:none; background:transparent; color:var(--accent); font-weight:700; cursor:pointer; padding:0; font-size:12.5px; }
-    .link-btn:hover { text-decoration:underline; }
-    .field { margin-bottom:12px; }
+    .auth-mode-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; font-size:12.5px; color:var(--muted); gap:8px; }
+    .mode-tabs { display:inline-flex; gap:6px; }
+    .mode-tab { border:1px solid var(--border); background:var(--input-bg); color:var(--muted); padding:5px 11px; border-radius:999px; font-size:12px; font-weight:700; cursor:pointer; }
+    .mode-tab.active { background:var(--accent-soft); color:var(--accent); border-color:var(--border-strong); }
+    .field { margin-bottom:14px; }
     .field label { display:block; font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
     .pass-wrap { position:relative; }
     .pass-toggle { position:absolute; right:12px; top:50%; transform:translateY(-50%); border:none; background:transparent; color:var(--muted); font-size:12px; font-weight:700; cursor:pointer; }
-    .auth-submit { width:100%; padding:12px 16px; border-radius:13px; border:none; background:linear-gradient(135deg,#0d9488,#0284c7); color:#fff; font-size:14px; font-weight:700; cursor:pointer; margin-top:4px; box-shadow:0 10px 26px var(--glow); transition:transform .2s, box-shadow .2s, filter .2s; }
+    .auth-submit { width:100%; padding:13px 16px; border-radius:13px; border:none; background:linear-gradient(135deg,#0d9488,#0284c7); color:#fff; font-size:14.5px; font-weight:700; cursor:pointer; margin-top:6px; box-shadow:0 10px 26px var(--glow); transition:transform .2s, box-shadow .2s, filter .2s; }
     .auth-submit:hover { transform:translateY(-2px); filter:brightness(1.08); box-shadow:0 14px 32px var(--glow); }
     .auth-submit:active { transform:translateY(0) scale(.99); }
-    .demo-box { margin-top:16px; padding:13px 14px; border-radius:14px; border:1px dashed var(--border); background:var(--surface-soft); font-size:12px; color:var(--muted); line-height:1.7; }
+    .demo-box { margin-top:18px; padding:14px; border-radius:14px; border:1px dashed var(--border); background:var(--surface-soft); font-size:12px; color:var(--muted); line-height:1.7; }
     .demo-actions { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
     .shake { animation:shake .4s; } @keyframes shake { 20%,60%{ transform:translateX(-7px);} 40%,80%{ transform:translateX(7px);} }
 
@@ -254,7 +248,7 @@
 </head>
 <body>
 
-  <!-- ================= LOGIN PAGE (Sign in by Admin + Sign in by Reporter) ================= -->
+  <!-- ================= SINGLE SIGN-IN / SIGN-UP CARD ================= -->
   <div class="auth-shell" id="auth-shell">
     <div class="aurora"><i></i><i></i><i></i></div>
 
@@ -277,8 +271,8 @@
 
     <div class="auth-right">
       <div class="auth-card" id="auth-card">
-        <h2 id="auth-heading">RescueDesk Sign In</h2>
-        <p class="auth-sub" id="auth-sub">Choose your portal below: sign in as Admin (Operator) or as Reporter.</p>
+        <h2 id="auth-heading">Sign in by Admin</h2>
+        <p class="auth-sub" id="auth-sub">Access the live RescueDesk approval and dispatch console.</p>
 
         <div class="role-switch" id="role-switch">
           <div class="role-slider"></div>
@@ -286,56 +280,35 @@
           <button type="button" class="role-btn" id="role-reporter-btn" onclick="selectLoginRole('REPORTER')">📣 Sign in by Reporter</button>
         </div>
 
-        <div class="auth-sections">
-          <!-- SECTION 1: SIGN IN BY ADMIN -->
-          <div class="auth-section-box active-section" id="admin-login-section" onclick="selectLoginRole('OPERATOR')">
-            <div class="auth-section-head">
-              <h3>Sign in by Admin</h3>
-              <span class="auth-badge">OPERATOR</span>
-            </div>
-            <form id="admin-signin-form" onsubmit="handleRoleSignIn(event, 'OPERATOR')">
-              <div class="field"><label for="admin-username">Admin Username / Email</label><input id="admin-username" type="text" value="admin" autocomplete="username" required /></div>
-              <div class="field"><label for="admin-password">Password</label>
-                <div class="pass-wrap"><input id="admin-password" type="password" value="rescue123" autocomplete="current-password" required /><button type="button" class="pass-toggle" onclick="togglePassVisibility('admin-password', this)">Show</button></div>
-              </div>
-              <button type="submit" class="auth-submit">Sign in by Admin →</button>
-            </form>
-          </div>
-
-          <!-- SECTION 2: SIGN IN BY REPORTER -->
-          <div class="auth-section-box" id="reporter-login-section" onclick="selectLoginRole('REPORTER')">
-            <div class="auth-section-head">
-              <h3>Sign in by Reporter</h3>
-              <span class="auth-badge">REPORTER</span>
-            </div>
-            <form id="reporter-signin-form" onsubmit="handleRoleSignIn(event, 'REPORTER')">
-              <div class="field"><label for="reporter-username">Reporter Email / Username</label><input id="reporter-username" type="text" value="reporter@rescuedesk.pk" autocomplete="username" required /></div>
-              <div class="field"><label for="reporter-password">Password</label>
-                <div class="pass-wrap"><input id="reporter-password" type="password" value="user123" autocomplete="current-password" required /><button type="button" class="pass-toggle" onclick="togglePassVisibility('reporter-password', this)">Show</button></div>
-              </div>
-              <button type="submit" class="auth-submit">Sign in by Reporter →</button>
-            </form>
-
-            <form id="signup-form" style="display:none; margin-top:10px;" onsubmit="handleSignUp(event)">
-              <div class="field"><label for="signup-name">Full Name</label><input id="signup-name" required /></div>
-              <div class="field"><label for="signup-email">Email</label><input id="signup-email" type="email" required /></div>
-              <div class="field"><label for="signup-password">Password</label><input id="signup-password" type="password" minlength="6" required /></div>
-              <button type="submit" class="auth-submit">Register Reporter →</button>
-            </form>
-
-            <div class="auth-mode-row">
-              <span id="auth-mode-label">New citizen reporter?</span>
-              <button type="button" class="link-btn" id="auth-mode-toggle" onclick="event.stopPropagation(); toggleAuthMode()">Create Reporter Account</button>
-            </div>
+        <div class="auth-mode-row">
+          <span id="auth-mode-label">Account access</span>
+          <div class="mode-tabs">
+            <button type="button" class="mode-tab active" id="tab-signin" onclick="setAuthMode('signin')">Sign In</button>
+            <button type="button" class="mode-tab" id="tab-signup" onclick="setAuthMode('signup')">Sign Up</button>
           </div>
         </div>
 
+        <form id="signin-form" onsubmit="handleSignIn(event)">
+          <div class="field"><label for="login-username">Username / Email</label><input id="login-username" type="text" value="admin" autocomplete="username" required /></div>
+          <div class="field"><label for="login-password">Password</label>
+            <div class="pass-wrap"><input id="login-password" type="password" value="rescue123" autocomplete="current-password" required /><button type="button" class="pass-toggle" id="pass-toggle" onclick="togglePassVisibility()">Show</button></div>
+          </div>
+          <button type="submit" class="auth-submit" id="signin-submit-btn">Sign in by Admin →</button>
+        </form>
+
+        <form id="signup-form" style="display:none;" onsubmit="handleSignUp(event)">
+          <div class="field"><label for="signup-name">Full Name</label><input id="signup-name" required /></div>
+          <div class="field"><label for="signup-email">Email</label><input id="signup-email" type="email" required /></div>
+          <div class="field"><label for="signup-password">Password</label><input id="signup-password" type="password" minlength="6" required /></div>
+          <button type="submit" class="auth-submit">Sign Up Reporter →</button>
+        </form>
+
         <div class="demo-box" id="demo-creds-box">
           <b>Default Demo Credentials:</b><br />
-          Admin (Operator): <b>admin</b> / <b>rescue123</b><br />Reporter: <b>reporter@rescuedesk.pk</b> / <b>user123</b>
+          Admin: <b>admin</b> / <b>rescue123</b><br />Reporter: <b>reporter@rescuedesk.pk</b> / <b>user123</b>
           <div class="demo-actions">
-            <button type="button" class="btn btn-sm" onclick="selectLoginRole('OPERATOR')">Focus Admin</button>
-            <button type="button" class="btn btn-sm" onclick="selectLoginRole('REPORTER')">Focus Reporter</button>
+            <button type="button" class="btn btn-sm" onclick="selectLoginRole('OPERATOR')">Fill Admin</button>
+            <button type="button" class="btn btn-sm" onclick="selectLoginRole('REPORTER')">Fill Reporter</button>
           </div>
         </div>
       </div>
@@ -623,44 +596,44 @@
       $("role-switch").classList.toggle("reporter", role === "REPORTER");
       $("role-operator-btn").classList.toggle("active", role === "OPERATOR");
       $("role-reporter-btn").classList.toggle("active", role === "REPORTER");
-      $("admin-login-section").classList.toggle("active-section", role === "OPERATOR");
-      $("reporter-login-section").classList.toggle("active-section", role === "REPORTER");
-      if (role === "OPERATOR") $("admin-username").focus();
-      else if (authMode === "signin") $("reporter-username").focus();
+      if (authMode === "signin") {
+        $("login-username").value = role === "OPERATOR" ? "admin" : "reporter@rescuedesk.pk";
+        $("login-password").value = role === "OPERATOR" ? "rescue123" : "user123";
+        $("auth-heading").textContent = role === "OPERATOR" ? "Sign in by Admin" : "Sign in by Reporter";
+        $("signin-submit-btn").textContent = role === "OPERATOR" ? "Sign in by Admin →" : "Sign in by Reporter →";
+        $("auth-sub").textContent = role === "OPERATOR" ? "Access the live RescueDesk approval and dispatch console." : "Submit voice/GPS emergencies with photo or video evidence.";
+      } else {
+        $("auth-heading").textContent = role === "OPERATOR" ? "Sign Up Admin" : "Sign Up Reporter";
+        $("auth-sub").textContent = "Create a new account and continue to the console.";
+      }
     }
-    function toggleAuthMode() {
-      selectLoginRole("REPORTER");
-      authMode = authMode === "signin" ? "signup" : "signin";
-      $("reporter-signin-form").style.display = authMode === "signin" ? "block" : "none";
-      $("signup-form").style.display = authMode === "signup" ? "block" : "none";
-      $("auth-mode-label").textContent = authMode === "signin" ? "New citizen reporter?" : "Already have a reporter account?";
-      $("auth-mode-toggle").textContent = authMode === "signin" ? "Create Reporter Account" : "Back to Reporter Sign In";
+    function setAuthMode(mode) {
+      authMode = mode;
+      $("tab-signin").classList.toggle("active", mode === "signin");
+      $("tab-signup").classList.toggle("active", mode === "signup");
+      $("signin-form").style.display = mode === "signin" ? "block" : "none";
+      $("signup-form").style.display = mode === "signup" ? "block" : "none";
+      $("demo-creds-box").style.display = mode === "signin" ? "block" : "none";
+      selectLoginRole(loginRole);
     }
-    function togglePassVisibility(inputId, btn) {
-      const i = $(inputId);
-      const show = i.type === "password";
-      i.type = show ? "text" : "password";
-      btn.textContent = show ? "Hide" : "Show";
-    }
+    function togglePassVisibility() { const i = $("login-password"); const show = i.type === "password"; i.type = show ? "text" : "password"; $("pass-toggle").textContent = show ? "Hide" : "Show"; }
     function authError(msg) { showToast(msg, true); const c = $("auth-card"); c.classList.remove("shake"); void c.offsetWidth; c.classList.add("shake"); }
 
-    function handleRoleSignIn(e, expectedRole) {
+    function handleSignIn(e) {
       e.preventDefault();
-      selectLoginRole(expectedRole);
-      const u = (expectedRole === "OPERATOR" ? $("admin-username").value : $("reporter-username").value).trim().toLowerCase();
-      const p = (expectedRole === "OPERATOR" ? $("admin-password").value : $("reporter-password").value);
+      const u = $("login-username").value.trim().toLowerCase(), p = $("login-password").value;
       const found = getUsers().find(x => x.email.toLowerCase() === u && x.password === p);
       if (!found) return authError("Invalid credentials");
-      if (found.role !== expectedRole) return authError(`This account is ${found.role.toLowerCase()} — use the other section`);
+      if (found.role !== loginRole) return authError(`This is a ${found.role.toLowerCase()} account — switch the role tab`);
       currentUser = found; localStorage.setItem(STORE_SESSION, JSON.stringify(found)); bootPortal();
     }
     function handleSignUp(e) {
       e.preventDefault();
       const users = getUsers(), email = $("signup-email").value.trim().toLowerCase();
       if (users.some(x => x.email.toLowerCase() === email)) return authError("Account already exists");
-      const u = { name:$("signup-name").value.trim(), email, password:$("signup-password").value, role:"REPORTER" };
+      const u = { name:$("signup-name").value.trim(), email, password:$("signup-password").value, role:loginRole };
       users.push(u); localStorage.setItem(STORE_USERS, JSON.stringify(users));
-      currentUser = u; localStorage.setItem(STORE_SESSION, JSON.stringify(u)); showToast("Reporter account created"); bootPortal();
+      currentUser = u; localStorage.setItem(STORE_SESSION, JSON.stringify(u)); showToast("Account created"); bootPortal();
     }
     function handleLogout() {
       localStorage.removeItem(STORE_SESSION); currentUser = null; closeDotsMenu(); clearInterval(clockTimer);
